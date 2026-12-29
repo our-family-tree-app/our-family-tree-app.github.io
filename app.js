@@ -44,18 +44,25 @@ function start(msg) {
   gate([h('h1', {}, 'Family Tree'), h('p', {}, 'This is a private family app. Sign in with your mobile number and PIN.'), field('Mobile number', h('input', { id: 'mobile', type: 'tel', autocomplete: 'tel' })), pinInput('pin', '6-digit PIN'), CFG.demo && h('p', { cls: 'note' }, 'In this preview, use 9000000001 and PIN 246810, or pick a person at the top.'), doBtn('Sign in', async () => { await entered(await api('signin', { mobile: val('mobile'), pin: val('pin'), device: device() })); }, 'main'), h('p', { cls: 'note' }, 'New here, or forgot your PIN? Ask an Admin of your family for a link.')], msg);
 }
 const device = () => /iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'Computer';
+/* The private code leaves the address bar at once, and is kept only in this tab until it is used. */
+const keepCode = c => { try { c ? sessionStorage.setItem('invite', c) : sessionStorage.removeItem('invite'); } catch (e) { } };
+function inviteCode() {
+  const m = /^#i=([^&]*)/.exec(location.hash); if (m) { const c = m[1].replace(/%[0-9a-f]{2}/gi, '').replace(/[^a-z0-9]/g, ''); clean(); keepCode(c); return c; }
+  try { return sessionStorage.getItem('invite'); } catch (e) { return null; }
+}
 async function acceptScreen(code) {
-  gate(h('div', { cls: 'spin' })); let i; try { i = await api('peek', { code }); } catch (e) { return start(e.message); }
+  if (code.length < 40) { keepCode(null); return start('This link is not complete. Please copy the whole link and open it again.'); }
+  gate(h('div', { cls: 'spin' })); let i; try { i = await api('peek', { code }); } catch (e) { if (e.code !== 'offline') keepCode(null); return start(e.message); }
   const nm = h('input', { id: 'yourname', autocomplete: 'name' }), mob = h('input', { id: 'mobile', type: 'tel', autocomplete: 'tel' }), g = seg([['m', 'Man'], ['f', 'Woman']], 'm');
-  gate([h('h1', {}, i.reset ? 'Choose a new PIN' : 'Welcome to ' + i.appName), i.first ? [h('p', {}, 'You are the first Admin.'), field('Your name', nm), field('Your mobile number', mob), g] : h('p', {}, 'This link is for ', h('b', {}, i.name || 'you'), '. If that is not you, please close this page.'), pinInput('pin1', 'Choose a 6-digit PIN'), pinInput('pin2', 'Type it again'), doBtn('Accept', async () => { if (val('pin1') !== val('pin2')) throw new ApiError({ msg: 'The two PINs are not the same.' }); const r = await api('accept', { code, pin: val('pin1'), name: nm.value, mobile: mob.value, gender: g.value, device: device() }); clean(); await entered(r); }, 'main'), h('p', { cls: 'note' }, 'This phone will be remembered for 90 days.')]);
+  gate([h('h1', {}, i.reset ? 'Choose a new PIN' : 'Welcome to ' + i.appName), i.first ? [h('p', {}, 'You are the first Admin.'), field('Your name', nm), field('Your mobile number', mob), g] : h('p', {}, 'This link is for ', h('b', {}, i.name || 'you'), '. If that is not you, please close this page.'), pinInput('pin1', 'Choose a 6-digit PIN'), pinInput('pin2', 'Type it again'), doBtn('Accept', async () => { if (val('pin1') !== val('pin2')) throw new ApiError({ msg: 'The two PINs are not the same.' }); const r = await api('accept', { code, pin: val('pin1'), name: nm.value, mobile: mob.value, gender: g.value, device: device() }); keepCode(null); await entered(r); }, 'main'), h('p', { cls: 'note' }, 'This phone will be remembered for 90 days.')]);
 }
 function clean() { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } }
 (async function boot() {
-  const m = /^#i=([a-z0-9]{20,64})$/.exec(location.hash); if (CFG.demo) await CFG.demoStart(); if (m && (CFG.demo || CFG.api)) return acceptScreen(m[1]);
+  if (CFG.demo) await CFG.demoStart(); const code = CFG.demo || CFG.api ? inviteCode() : null; if (code !== null) return acceptScreen(code);
   if (!CFG.demo && !CFG.api) { gate([h('h1', {}, 'Family Tree'), h('p', {}, 'This private app is being set up. Please come back later.')]); return; }
   S.token = await DB.get('token'); S.keepOrder = await DB.get('keepOrder'); if (!S.token) return start();
   const d = await DB.get('data'); if (d) { try { setData(d); shell(); } catch (e) { S.data = S.ix = null; } } else gate([h('p', {}, 'Opening the tree…'), h('div', { cls: 'spin' })]);
   try { await refresh(); } catch (e) { if (S.token && !S.data) { gate([h('p', {}, e.message), btn('Try again', () => location.reload(), 'main')]); } } runQueue();
 })();
-addEventListener('hashchange', () => { const m = /^#i=([a-z0-9]{20,64})$/.exec(location.hash); if (m) acceptScreen(m[1]); });
+addEventListener('hashchange', () => { if (/^#i=/.test(location.hash)) acceptScreen(inviteCode()); });
 if (!CFG.demo && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
