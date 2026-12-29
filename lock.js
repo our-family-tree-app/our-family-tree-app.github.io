@@ -26,7 +26,7 @@ const Lock = (() => {
     throw new ApiError({ msg: `That PIN is not right. ${5 - l.bad} ${l.bad === 4 ? 'try' : 'tries'} left.` });
   }
   /* covers everything at once; the tree underneath is kept as it was */
-  function hide() { if (cover) return; cover = h('div', { cls: 'applock', role: 'dialog', 'aria-label': 'Locked' }, mark()); document.body.append(cover); still(true); }
+  function hide() { if (cover) return; document.querySelectorAll('video').forEach(v => v.pause()); if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => { }); if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); cover = h('div', { cls: 'applock', role: 'dialog', 'aria-label': 'Locked' }, mark()); document.body.append(cover); still(true); }
   async function ask() {
     hide(); const l = await DB.get('lock') || {}, pin = pinInput('lockpin', 'Your 6-digit PIN'), inp = pin.querySelector('input'), msg = h('p', { cls: 'note', role: 'alert' });
     const go = btn('Open', async () => { go.disabled = true; msg.textContent = ''; try { if (await check(l, inp.value) !== 'out') { open(); offer(); } } catch (e) { inp.value = ''; msg.textContent = e.message; } finally { go.disabled = false; } }, 'main');

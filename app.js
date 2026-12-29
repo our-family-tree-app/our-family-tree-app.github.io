@@ -106,7 +106,7 @@ async function acceptScreen(code) {
   gate([h('h1', {}, i.reset ? 'Choose a new PIN' : 'Welcome to ' + i.appName), i.first ? [h('p', {}, 'You are the first Admin.'), field('Your name', nm), field('Your mobile number', mob), g] : h('p', {}, 'This link is for ', h('b', {}, i.name || 'you'), '. If that is not you, please close this page.'), pinInput('pin1', 'Choose a 6-digit PIN'), pinInput('pin2', 'Type it again'), doBtn('Accept', async () => { if (val('pin1') !== val('pin2')) throw new ApiError({ msg: 'The two PINs are not the same.' }); const pin = val('pin1'), r = await api('accept', { code, dev: phoneKey(), pin, name: nm.value, mobile: mob.value, gender: g.value, device: device() }); keepCode(null); await entered(r, pin); }, 'main'), h('p', { cls: 'note' }, 'This phone will be remembered for 90 days.')]);
 }
 /* a link made for someone outside. The code leaves the address bar too, and stays in this tab only */
-function shareCode() { const m = /^#s=([^&]*)/.exec(location.hash); if (m) { const c = m[1].replace(/%[0-9a-f]{2}/gi, '').replace(/[^a-z0-9]/g, ''); clean(); try { sessionStorage.setItem('shared', c); } catch (e) { } return c; } try { return sessionStorage.getItem('shared'); } catch (e) { return null; } }
+function shareCode() { const m = /^#s=([^&]*)/.exec(location.hash); if (m) { const c = m[1].replace(/%[0-9a-f]{2}/gi, '').replace(/[^a-z0-9]/g, ''); clean(); try { sessionStorage.setItem('shared', c); } catch (e) { } return c; } try { if (/^#i=/.test(location.hash)) sessionStorage.removeItem('shared'); return sessionStorage.getItem('shared'); } catch (e) { return null; } }
 function clean() { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } }
 (async function boot() {
   if (CFG.demo) await CFG.demoStart(); const link = shareCode(); if (link !== null) return Outside.open(link); const code = CFG.demo || CFG.api ? inviteCode() : null; if (code !== null) return acceptScreen(code);
@@ -116,7 +116,7 @@ function clean() { try { history.replaceState(null, '', location.pathname + loca
   const d = await DB.get('data'); if (d) { try { setData(d); shell(); } catch (e) { console.error(e); S.data = S.ix = null; } } else skeleton();
   try { await refresh(); if (S.data.secure) { api('trust', { dev: phoneKey() }).catch(() => { }); Lock.begin(); } } catch (e) { if (e.code === 'wait') return waitScreen(); if (S.token && !S.data) { gate([h('p', {}, e.message), btn('Try again', () => location.reload(), 'main')]); } } runQueue();
 })();
-addEventListener('hashchange', () => { if (/^#i=/.test(location.hash)) acceptScreen(inviteCode()); else if (/^#s=/.test(location.hash)) Outside.open(shareCode()); });
+addEventListener('hashchange', () => { if (/^#i=/.test(location.hash)) { shareCode(); acceptScreen(inviteCode()); } else if (/^#s=/.test(location.hash)) Outside.open(shareCode()); });
 if (!CFG.demo && 'serviceWorker' in navigator) (() => {
   /* looks for a new version when the app is opened again, and starts it while the app is put away and nothing is being typed or sent */
   const sw = navigator.serviceWorker, reg = sw.register('sw.js').catch(() => { }); let had = !!sw.controller, fresh = false, last = Date.now();

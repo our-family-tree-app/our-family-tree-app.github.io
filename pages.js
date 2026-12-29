@@ -100,10 +100,10 @@ function openPerson(id, from) {
     return w;
   }
 }
-function lifeEvents(id) {
-  const p = P(id), ix = S.ix, ev = []; if (p.birth) ev.push({ y: p.birth.y, t: 'Born' + (p.birthplace ? ' in ' + p.birthplace : '') });
-  Core.unitsOf(ix, id).forEach(u => { const s = Core.partner(u, id); if (s && u.src.date) ev.push({ y: u.src.date.y, t: 'Married ' + P(s).name }); u.kids.forEach(k => { const c = P(k.id); if (c.birth && k.type === 'birth') ev.push({ y: c.birth.y, t: `${c.name} was born` }); }); });
-  S.data.stories.forEach(s => { if (s.year && s.people.includes(id)) ev.push({ y: s.year, t: 'Story: ' + (s.title || 'Untitled') }); }); if (p.deceased && p.death) ev.push({ y: p.death.y, t: 'Passed away' }); return ev.sort((a, b) => a.y - b.y);
+function lifeEvents(id, ok) { /* ok(person, field): what a show may use */
+  const p = P(id), ix = S.ix, ev = []; ok = ok || (() => true); if (p.birth && ok(id, 'birthYear')) ev.push({ y: p.birth.y, t: 'Born' + (p.birthplace && ok(id, 'birthplace') ? ' in ' + p.birthplace : '') });
+  Core.unitsOf(ix, id).forEach(u => { const s = Core.partner(u, id); if (s && u.src.date) ev.push({ y: u.src.date.y, t: 'Married ' + P(s).name }); u.kids.forEach(k => { const c = P(k.id); if (c.birth && k.type === 'birth' && ok(k.id, 'birthYear')) ev.push({ y: c.birth.y, t: `${c.name} was born` }); }); });
+  S.data.stories.forEach(s => { if (s.year && s.people.includes(id) && ok(null, s)) ev.push({ y: s.year, t: 'Story: ' + (s.title || 'Untitled') }); }); if (p.deceased && p.death && ok(id, 'death')) ev.push({ y: p.death.y, t: 'Passed away' }); return ev.sort((a, b) => a.y - b.y);
 }
 
 function storyCard(s) {
@@ -343,13 +343,16 @@ function relatedScreen(a, b) {
   }
 }
 
-/* ---------- present on a big screen ---------- */
+/* ---------- one person on a big screen ---------- */
 function present(id) {
-  const p = P(id), sl = [], f = () => h('div', { cls: p.deceased ? 'late' : '' }, face(id)); sl.push(() => [f(), h('h2', {}, shown(p)), p.native && h('p', { dir: 'auto' }, p.native), life(p) && h('p', {}, cap(life(p)))]); sl.push(() => [h('p', { style: { fontSize: '1.35em' } }, Core.sentence(S.ix, id)), h('p', {}, [p.town, p.work, p.education].filter(Boolean).join(' · '))]);
-  const ev = lifeEvents(id); for (let i = 0; i < ev.length; i += 6) sl.push(() => [h('h2', {}, 'Life by year'), ev.slice(i, i + 6).map(e => h('p', {}, h('b', {}, e.y + '  '), e.t))]);
-  S.data.photos.filter(x => x.people.includes(id) && x.kind === 'photo').forEach(x => sl.push(Views.photoSlide(x)));
-  S.data.stories.filter(x => x.people.includes(id)).forEach(s => (s.text.match(/[\s\S]{1,420}(?=\s|$)|[\s\S]{1,420}/g) || []).forEach((t, i) => sl.push(() => [i ? null : h('h2', {}, s.title || 'Story'), h('p', { dir: 'auto' }, t.trim())])));
-  Views.show(sl, { auto: false });
+  const p = P(id), pics = S.data.photos.filter(x => x.people.includes(id) && x.kind === 'photo'), tales = S.data.stories.filter(x => x.people.includes(id));
+  Views.room(pics.concat(tales), ok => {
+    const sl = [], born = life(p); sl.push(() => [h('div', { cls: p.deceased ? 'late' : '' }, Views.face(id, 0, ok)), h('h2', {}, shown(p)), p.native && ok(id, 'native') && h('p', { dir: 'auto' }, p.native), born && ok(id, 'birthYear') && (!p.death || ok(id, 'death')) && h('p', {}, cap(born))]); sl.push(() => [h('p', { style: { fontSize: '1.35em' } }, Core.sentence(S.ix, id)), h('p', {}, ['town', 'work', 'education'].filter(f => p[f] && ok(id, f)).map(f => p[f]).join(' · '))]);
+    const ev = lifeEvents(id, ok); for (let i = 0; i < ev.length; i += 6) sl.push(() => [h('h2', {}, 'Life by year'), ev.slice(i, i + 6).map(e => h('p', {}, h('b', {}, e.y + '  '), e.t))]);
+    pics.filter(x => ok(null, x)).forEach(x => sl.push(Views.photoSlide(x)));
+    tales.filter(x => ok(null, x)).forEach(s => (s.text.match(/[\s\S]{1,420}(?=\s|$)|[\s\S]{1,420}/g) || []).forEach((t, i) => sl.push(() => [i ? null : h('h2', {}, s.title || 'Story'), h('p', { dir: 'auto' }, t.trim())])));
+    Views.show(sl, { auto: false });
+  });
 }
 
 /* ---------- More ---------- */
@@ -373,7 +376,7 @@ function approvals() {
   screen('Waiting for approval', it => { const l = S.data.pending; return h('div', { cls: 'wrap' }, l.length ? l.map(p => h('article', { cls: 'box' }, h('b', {}, p.mine ? 'You asked' : p.who + ' asked'), h('small', { cls: 'note' }, new Date(p.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })), p.ops.map(o => describeOp(o)), h('div', { cls: 'btns fill' }, p.mine ? doBtn('Take back', async () => { await take(await api('decide', { id: p.id, yes: false, fresh: true })); }) : [doBtn('No', async () => { await take(await api('decide', { id: p.id, yes: false, fresh: true })); toast('Declined.'); }), doBtn('Approve', async () => { let r; try { r = await api('decide', { id: p.id, yes: true, fresh: true }); } catch (e) { if (e.code !== 'stale') throw e; if (!await ask('This page changed since', e.message, 'Approve anyway')) return; r = await api('decide', { id: p.id, yes: true, force: true, fresh: true }); } await take(r); toast('Approved.'); }, 'main')]))) : h('p', {}, 'Nothing is waiting.')); }, { live: true });
 }
 function describeOp(o) {
-  const s = o.set || {}, cur = o.t === 'people' ? P(o.id) : null, rec = o.t === 'units' ? unitRec(o.id) : null, title = o.t === 'people' ? (o.create ? 'New person: ' + s.name : (o.del ? 'Delete ' : 'Change ') + (cur ? cur.name : 'someone')) : o.t === 'photos' ? (o.create ? 'New photo of ' : 'Photo of ') + (s.people || []).map(nameOf).join(', ') : o.t === 'stories' ? 'Story: ' + (s.title || '') : 'Family links';
+  const s = o.set || {}, cur = o.t === 'people' ? P(o.id) : null, rec = o.t === 'units' ? unitRec(o.id) : null, title = o.t === 'people' ? (o.create ? 'New person: ' + s.name : (o.del ? 'Delete ' : 'Change ') + (cur ? cur.name : 'someone')) : o.t === 'photos' ? (o.create ? o.film ? 'New video of ' : 'New photo of ' : 'Photo of ') + (s.people || []).map(nameOf).join(', ') : o.t === 'stories' ? 'Story: ' + (s.title || '') : 'Family links';
   const list = Object.keys(s).filter(k => !(o.create && (s[k] == null || s[k] === '' || s[k] === false)) && !(o.create && k === 'name') && !(o.t === 'photos' && k === 'people'));
   return h('div', {}, h('p', {}, title), list.map(k => h('p', { cls: 'note' }, `${FIELD[k] || k}: ${cur || rec ? say(k, (cur || rec)[k]) + ' → ' : ''}${say(k, s[k])}`)));
 }

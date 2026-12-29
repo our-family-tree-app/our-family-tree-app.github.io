@@ -113,7 +113,7 @@ function hue(i) { return [18, 200, 145, 275, 60, 330, 175, 240, 100, 300][i % 10
 function color(id) { const b = S.ix.branch[id]; return b == null ? null : `light-dark(oklch(.5 .125 ${hue(b)}),oklch(.71 .115 ${hue(b)}))`; }
 /* for writing on top of a branch colour, and for large areas in that colour */
 const ONC = 'light-dark(#fff,#0e1815)'; function deep(id) { const b = S.ix.branch[id]; return b == null ? null : `light-dark(oklch(.47 .115 ${hue(b)}),oklch(.38 .085 ${hue(b)}))`; }
-function face(id, r) { const p = P(id), c = color(id); return h('span', { cls: 'face', style: { '--c': p.deceased ? null : c, '--r': r ? r + 'px' : null }, 'aria-hidden': 'true' }, p.photo ? img(p.photo) : initials(p)); }
+function face(id, r, plain) { const p = P(id), c = color(id); return h('span', { cls: 'face', style: { '--c': p.deceased ? null : c, '--r': r ? r + 'px' : null }, 'aria-hidden': 'true' }, p.photo && !plain ? img(p.photo) : initials(p)); }
 function pill(id) { const n = S.ix.num[id]; return n ? h('span', { cls: 'pill', style: { '--c': color(id), '--cn': ONC } }, n) : null; }
 function life(p) { const b = p.birth ? Core.dateText({ q: p.birth.q === 'about' ? 'about' : 'year', y: p.birth.y }) : '', d = p.death ? Core.dateText({ q: p.death.q === 'about' ? 'about' : 'year', y: p.death.y }) : ''; return p.deceased ? (b || d ? (b || '?') + ' to ' + (d || '?') : '') : b ? 'born ' + b : ''; }
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;

@@ -106,7 +106,7 @@ const Video = (() => {
   /* o: size, mime, poster, dur, piece(from) */
   function player(o) {
     const f = source(o), start = h('button', { type: 'button', cls: 'go', 'aria-label': 'Play the video' }, icon('play')), info = h('span', { cls: 'len' }, [o.dur ? clock(o.dur) : '', mb(o.size)].filter(Boolean).join(' · ')), box = h('div', { cls: 'vbox watch' }, o.poster ? h('img', { src: o.poster, alt: '' }) : null, start, info);
-    const film = () => h('video', { controls: '', playsinline: '', controlslist: 'nodownload', poster: o.poster || undefined, 'aria-label': 'Video' });
+    const film = () => h('video', { controls: '', playsinline: '', controlslist: 'nodownload', disablepictureinpicture: '', poster: o.poster || undefined, 'aria-label': 'Video' });
     const failed = () => { box.replaceChildren(...[o.poster && h('img', { src: o.poster, alt: '', cls: 'dim' }), h('div', { cls: 'sorry' }, h('p', {}, S.online === false ? 'This video needs an internet connection.' : 'The video could not be loaded.'), btn('Try again', whole, 'main'))].filter(Boolean)); };
     async function whole() {
       const num = h('span', {}, '0%'), ring = h('div', { cls: 'ring', role: 'progressbar', 'aria-label': 'Loading the video' }, num); box.replaceChildren(...[o.poster && h('img', { src: o.poster, alt: '', cls: 'dim' }), ring].filter(Boolean));
