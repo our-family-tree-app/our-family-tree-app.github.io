@@ -3,6 +3,11 @@ const Tree = (() => {
   let view, world, lines, nodesEl = new Map(), extra = [], pos, box, z = 1, tx = 0, ty = 0, sizeKey = '', wide, fly = 0, lineKey = '', begun = false;
   const R = 19, RB = 30, RS = 24, RP = 23;
 
+  let pen, fam; /* how wide a name will be, so that a long one gets room instead of being cut */
+  function nameW(id, big) { const p = P(id); if (!p) return 0; if (!pen) { pen = document.createElement('canvas').getContext('2d'); fam = getComputedStyle(document.body).fontFamily; } const f = (big ? '700 12.5px ' : '400 13px ') + fam; if (pen._f !== f) pen.font = pen._f = f; return pen.measureText(shown(p)).width; }
+  const longName = (id, w) => nameW(id, true) > w - 5 ? 16 : 0; /* a second line under a parent, wife or husband */
+  const grow = (id, w) => { const n = nameW(id, true); return Math.max(1, (n > w - 5 ? 1.5 * w : w - 4) / Math.max(n, 1)); }; /* how much the letters may grow when the tree is small */
+
   /* which row to show, and which branches must be open, for the person in focus */
   function plan(focus) {
     const ix = S.ix, main = ix.main;
@@ -24,22 +29,23 @@ const Tree = (() => {
 
   function layout(unit, W) {
     const ix = S.ix, focus = S.focus, lit = relatives(focus), placed = new Set(), inRow = new Set(), edges = [], count = unit.kids.length;
-    const pitchOf = n => W < 600 ? Math.max(44, Math.min(84, (W - 8) / Math.max(n, 1))) : Math.max(76, Math.min(104, (W - 60) / Math.max(n, 1)));
-    const max = W < 600 ? Math.max(4, Math.floor((W - 8) / 44)) : Math.max(10, Math.floor((W - 60) / 76)), relRow = !!focus, lvH = 15;
+    const pitchOf = (n, ends) => W < 600 ? Math.max(44, Math.min(84, (W - 8) / Math.max(n, 1), (W - 8 - ends) / Math.max(n - 1, 1))) : Math.max(76, Math.min(104, (W - 60) / Math.max(n, 1)));
+    const max = W < 600 ? Math.max(4, Math.floor((W - 8) / 44)) : Math.max(10, Math.floor((W - 60) / 76)), relRow = !!focus, lvH = 16;
     (function seen(kids) { kids.forEach(k => { inRow.add(k.id); if (S.open.has(k.id)) seen(Core.kidsOf(ix, k.id)); }); })(unit.kids);
     const col = id => color(id);
 
     function row(kids, depth) {
       kids = kids.filter(k => !placed.has(k.id)); kids.forEach(k => placed.add(k.id));
       const out = { items: [], top: {}, links: [] }, opened = kids.filter(k => S.open.has(k.id)), n = kids.length; if (!n) return null;
-      const per = opened.length <= 1 && n > max ? Math.ceil(n / Math.ceil(n / Math.max(4, max - 1))) : n, rows = Math.ceil(n / per);
-      const pitch = pitchOf(Math.min(n, max)), alt = pitch < 74, labH = (alt ? 29 : 14) + (relRow && kids.some(k => lit.has(k.id)) ? (alt ? 26 : 14) : 0), quiet = focus && kids.some(k => k.id === focus), rowH = R + 4 + labH + (quiet ? 4 : 32), blocks = {}; opened.forEach(k => blocks[k.id] = person(k.id, depth));
+      const nw = kids.map(k => nameW(k.id)), tight = W < 600 && n > 8 && nw.some(w => w > pitchOf(n, 0) * 2 - 6), per = opened.length <= 1 && (n > max || tight) ? Math.ceil(n / Math.ceil(n / Math.min(n - 1, Math.max(4, max - 1)))) : n, rows = Math.ceil(n / per);
+      const room = Math.min(132, pitchOf(Math.min(per, max), 0) * 2 - 6), end = f => Math.max(0, ...nw.filter((w, i) => f(i % per)).map(w => Math.min(w, room) / 2 + 4)), e0 = end(i => !i), e1 = end(i => i === per - 1);
+      const pitch = pitchOf(Math.min(per, max), e0 + e1), alt = pitch < 74 || pitch < 105 && nw.some(w => w > pitch - 5), lw = alt ? Math.min(pitch * 2 - 6, 132) : pitch - 1, big = alt && pitch >= 58 ? 13 : 12, two = alt && nw.some(w => w * big / 13 > lw - 3) ? 1 : 0, lvl = lvH * (1 + two), labH = (alt ? 31 + two * 32 : 14) + (relRow && kids.some(k => lit.has(k.id)) ? (alt ? 26 : 14) : 0), quiet = focus && kids.some(k => k.id === focus), rowH = R + 4 + labH + (quiet ? 4 : 32), blocks = {}; opened.forEach(k => blocks[k.id] = person(k.id, depth));
       const half = (Math.min(per, n) - 1) * pitch / 2, xs = []; let prev = -pitch, right = -1e9;
       if (opened.length > 1) { kids.forEach((k, i) => { let x = prev + pitch; const b = blocks[k.id]; if (b) { x = Math.max(x, right + 26 - b.x0); right = x + b.x1; } xs.push(x); prev = x; }); const c = (xs[0] + xs[n - 1]) / 2; for (let i = 0; i < n; i++) xs[i] -= c; }
       else for (let i = 0; i < n; i++) xs.push((i % per) * pitch - half + (Math.floor(i / per) % 2 ? 0 : 0));
       const step = rowH + 52, last = (rows - 1) * step + rowH;
       /* in a tight row, neighbours who are the same to this person share one label: "Younger brothers" */
-      const run = {}, tag = k => k && lit.has(k.id) && k.id !== focus && !blocks[k.id] ? short(rel(focus, k.id)) : ''; if (relRow) for (let i = 0, j; i < n; i = j) { const t = tag(kids[i]); for (j = i + 1; j < n && t && j % per && tag(kids[j]) === t; j++); if (j - i > 1 && (alt || t.length * 6.7 > pitch - 4)) { for (let q = i; q < j; q++) run[kids[q].id] = 1; out.items.push({ band: /wife$/.test(t) ? t.replace(/wife$/, 'wives') : /child$/.test(t) ? t + 'ren' : t + 's', x: (xs[i] + xs[j - 1]) / 2, y: Math.floor(i / per) * step + R + (alt ? 38 : 22), w: xs[j - 1] - xs[i] + pitch - 10 }); } }
+      const run = {}, tag = k => k && lit.has(k.id) && k.id !== focus && !blocks[k.id] ? short(rel(focus, k.id)) : ''; if (relRow) for (let i = 0, j; i < n; i = j) { const t = tag(kids[i]); for (j = i + 1; j < n && t && j % per && tag(kids[j]) === t; j++); if (j - i > 1 && (alt || t.length * 6.7 > pitch - 4)) { for (let q = i; q < j; q++) run[kids[q].id] = 1; out.items.push({ band: /wife$/.test(t) ? t.replace(/wife$/, 'wives') : /child$/.test(t) ? t + 'ren' : t + 's', x: (xs[i] + xs[j - 1]) / 2, y: Math.floor(i / per) * step + R + (alt ? 38 + two * 32 : 22), w: xs[j - 1] - xs[i] + pitch - 10 }); } }
       kids.forEach((k, i) => {
         const r = Math.floor(i / per), y = r * step, x = xs[i], op = blocks[k.id]; out.top[k.id] = [x, y - R - 9, r];
         if (op) {
@@ -47,11 +53,13 @@ const Tree = (() => {
           if (opened.length === 1) s = wB <= wR ? Math.min(Math.max(0, -wR / 2 - x - op.x0), wR / 2 - x - op.x1) : -(op.x0 + op.x1) / 2 - x;
           const by = last + 32 + RB + 9; op.items.forEach(it => out.items.push(Object.assign({}, it, { x: it.x + x + s, y: it.y + by }))); op.links.forEach(l => out.links.push(shift(l, x + s, by)));
           out.items.push({ slot: k.id, x, y: y - R - 9 }); const mid = last + 8;
-          out.links.push({ pts: [[x, y - R - 9], [x, mid], [x + s, mid], [x + s, by - RB]], id: k.id, open: true, lit: k.id === focus });
+          /* when others stand below in the same column, the line goes between them, never through somebody else */
+          const g = x + (s > 0 || !s && i % per < per - 1 ? 1 : -1) * pitch / 2, yb = (r + 1) * step - 47, round = kids.some((q, j) => j > i && j % per === i % per) ? [[x, yb], [g, yb], [g, mid]] : [[x, mid]];
+          out.links.push({ pts: [[x, y - R - 9], ...round, [x + s, mid], [x + s, by - RB]], id: k.id, open: true, lit: k.id === focus });
           out.y1 = Math.max(out.y1 || 0, by + op.y1); out.x0 = Math.min(out.x0 || 0, x + s + op.x0); out.x1 = Math.max(out.x1 || 0, x + s + op.x1);
-        } else out.items.push({ id: k.id, x, y, r: R, row: true, w: pitch - 1, lw: alt ? Math.min(pitch * 2 - 6, 100) : pitch - 1, lv: alt && i % per % 2 ? lvH : 0, li: alt ? lvH - (i % per % 2 ? lvH : 0) : 0, alt, grp: !!run[k.id], ct: R + 4 + labH + 2, kids: quiet ? 0 : Core.kidsOf(ix, k.id).length, type: k.type });
+        } else out.items.push({ id: k.id, x, y, r: R, row: true, w: pitch - 1, lw, f: big, fm: two ? 0 : Math.max(1, (lw - 3) / (nw[i] * big / 13)), hw: Math.max(pitch / 2, alt ? Math.min(nw[i] + 6, lw) / 2 : 0), lv: alt && i % per % 2 ? lvl : 0, li: alt ? lvl - (i % per % 2 ? lvl : 0) : 0, alt, two, grp: !!run[k.id], ct: R + 4 + labH + 2, kids: quiet ? 0 : Core.kidsOf(ix, k.id).length, type: k.type });
       });
-      out.x0 = Math.min(out.x0 || 0, ...xs.map(x => x - pitch / 2)); out.x1 = Math.max(out.x1 || 0, ...xs.map(x => x + pitch / 2)); out.y1 = Math.max(out.y1 || 0, last); out.kids = kids; out.rail = Math.min(...xs) - pitch / 2 + 1; return out;
+      const a0 = Math.max(pitch / 2, alt ? e0 : 0) + (rows > 1 ? 3 : 0), a1 = Math.max(pitch / 2, alt ? e1 : 0); out.x0 = Math.min(out.x0 || 0, Math.min(...xs) - a0); out.x1 = Math.max(out.x1 || 0, Math.max(...xs) + a1); out.y1 = Math.max(out.y1 || 0, last); out.kids = kids; out.rail = Math.min(...xs) - a0 + 1; return out;
     }
     const shift = (l, dx, dy) => Object.assign({}, l, { pts: l.pts.map(p => [p[0] + dx, p[1] + dy]) });
     /* lines from a point above the row to every child of one family unit */
@@ -61,15 +69,15 @@ const Tree = (() => {
         r.links.push({ pts, id: k.id, dash: k.type !== 'birth', lit: !!focus && (k.id === focus || u.a === focus || u.b === focus) }); });
     }
     function person(id, depth) {
-      const o = { items: [{ id, x: 0, y: 0, r: RB, big: true, w: 96, lw: 124, lv: 0, ct: RB + 21 + (relRow && lit.has(id) && id !== focus ? 17 : 0), kids: Core.kidsOf(ix, id).length, opened: true }], links: [], x0: -62, x1: 62, y1: RB + 52 }, us = Core.unitsOf(ix, id), at = {}; let i = 0;
+      const more = longName(id, 124), o = { items: [{ id, x: 0, y: 0, r: RB, big: true, w: 96, lw: 124, fm: grow(id, 124), lv: 0, ct: RB + 21 + more + (relRow && lit.has(id) && id !== focus ? 17 : 0), kids: Core.kidsOf(ix, id).length, opened: true }], links: [], x0: -62, x1: 62, y1: RB + 52 + more }, us = Core.unitsOf(ix, id), at = {}; let i = 0;
       us.forEach(u => { const s = Core.partner(u, id); if (!s) { at[u.id] = 0; return; }
         if (placed.has(s) || inRow.has(s)) { edges.push({ link: [id, s], unit: u }); at[u.id] = 0; return; }
         const x = (i % 2 ? -1 : 1) * (122 * (Math.floor(i / 2) + 1)); i++; placed.add(s);
-        o.items.push({ id: s, x, y: 0, r: RS, big: true, w: 90, lw: 112, lv: 6, ct: 0 }); o.links.push({ pts: [[0, 0], [x, 0]], lit: id === focus || s === focus, dash: u.src.status === 'divorced', id }); at[u.id] = x > 0 ? x - 61 : x + 61;
+        o.items.push({ id: s, x, y: 0, r: RS, big: true, w: 90, lw: 118, fm: grow(s, 118), lv: 6, ct: 0 }); o.links.push({ pts: [[0, 0], [x, 0]], lit: id === focus || s === focus, dash: u.src.status === 'divorced', id }); at[u.id] = x > 0 ? x - 61 : x + 61;
         o.x0 = Math.min(o.x0, x - 56); o.x1 = Math.max(o.x1, x + 56); });
       const all = Core.kidsOf(ix, id), r = row(all, depth + 1);
       if (r) {
-        const used = us.filter(u => r.kids.some(k => k.unit === u)), y = RB + 38 + (relRow && id !== focus ? 14 : 0) + 24 + used.length * 7 + R + 14, cx = used.length === 1 ? at[used[0].id] : 0;
+        const used = us.filter(u => r.kids.some(k => k.unit === u)), y = RB + 38 + more + (relRow && id !== focus ? 14 : 0) + 24 + used.length * 7 + R + 14, cx = used.length === 1 ? at[used[0].id] : 0;
         used.forEach((u, n) => drops(r, k => k.unit, at[u.id] - cx, -y + (Core.partner(u, id) && at[u.id] ? 0 : RB), u, used.length - 1 - n));
         r.items.forEach(it => o.items.push(Object.assign({}, it, { x: it.x + cx, y: it.y + y }))); r.links.forEach(l => o.links.push(shift(l, cx, y)));
         o.x0 = Math.min(o.x0, r.x0 + cx); o.x1 = Math.max(o.x1, r.x1 + cx); o.y1 = y + r.y1;
@@ -78,18 +86,19 @@ const Tree = (() => {
     }
     /* parents above the row, then their parents, and so on */
     function above(u, depth) {
-      const ps = [u.a, u.b].filter(x => x && !placed.has(x)); ps.forEach(x => placed.add(x)); const o = { items: [], links: [], w: 0, cx: 0 }; if (!ps.length) return null;
+      const ps = [u.a, u.b].filter(x => x && !placed.has(x)); ps.forEach(x => placed.add(x)); const o = { items: [], links: [], w: 0, cx: 0, more: Math.max(0, ...ps.map(x => longName(x, 108))), sib: false }; if (!ps.length) return null;
       const parts = ps.map(id => { const hm = Core.home(ix, id), up = depth < 4 && hm ? above(hm, depth + 1) : null; return { id, hm, up, w: Math.max(112, up ? up.w : 0) }; }), tot = parts.reduce((a, p) => a + p.w, 0); let x = -tot / 2; const at = [];
-      parts.forEach(p => { const c = x + p.w / 2; at.push(c); x += p.w; const sib = p.hm ? p.hm.kids.length - 1 : 0;
-        o.items.push({ id: p.id, x: c, y: 0, r: p.id === focus ? RB : RP, big: true, w: 96, lw: 108, lv: 0, ct: RP + 21 + (relRow ? 17 : 0), sib });
-        if (p.up) { const y = -128 - (relRow ? 17 : 0) - (sib ? 14 : 0); p.up.items.forEach(i => o.items.push(Object.assign({}, i, { x: i.x + c, y: i.y + y }))); p.up.links.forEach(l => o.links.push(shift(l, c, y))); o.links.push({ pts: [[c + p.up.cx, y + (p.up.n > 1 ? 0 : RP)], [c + p.up.cx, -RP - 20], [c, -RP - 20], [c, -RP]], id: p.id, lit: lit.has(p.id) && Core.parentsOf(ix, focus).includes(p.id) || p.id === focus }); } });
+      parts.forEach(p => { const c = x + p.w / 2; at.push(c); x += p.w; const sib = p.hm ? p.hm.kids.length - 1 : 0; if (sib > 0) o.sib = true;
+        o.items.push({ id: p.id, x: c, y: 0, r: p.id === focus ? RB : RP, big: true, w: 96, lw: 108, fm: grow(p.id, 108), lv: 0, ct: RP + 21 + longName(p.id, 108) + (relRow ? 17 : 0), sib });
+        if (p.up) { const y = -128 - (relRow ? 17 : 0) - (p.up.sib ? 14 : 0) - p.up.more; p.up.items.forEach(i => o.items.push(Object.assign({}, i, { x: i.x + c, y: i.y + y }))); p.up.links.forEach(l => o.links.push(shift(l, c, y))); o.links.push({ pts: [[c + p.up.cx, y + (p.up.n > 1 ? 0 : RP)], [c + p.up.cx, -RP - 20], [c, -RP - 20], [c, -RP]], id: p.id, lit: lit.has(p.id) && Core.parentsOf(ix, focus).includes(p.id) || p.id === focus }); } });
       if (at.length > 1) o.links.push({ pts: [[at[0], 0], [at[1], 0]], lit: !!focus && lit.has(ps[0]) && lit.has(ps[1]), id: ps[0], dash: (u.src || {}).status === 'divorced' });
       o.w = tot; o.n = at.length; o.cx = at.length > 1 ? (at[0] + at[1]) / 2 : at[0]; o.at = at; return o;
     }
-    const top = above(unit, 0), r = row(unit.kids, 0) || { items: [], links: [], kids: [], x0: -40, x1: 40, y1: 0, top: {} }, c = (Math.min(...Object.values(r.top).map(t => t[0]), 0) + Math.max(...Object.values(r.top).map(t => t[0]), 0)) / 2, items = r.items.slice(), up = -(R + 9 + 14 + RP + 36 + (relRow ? 17 : 0) + (top && top.items.some(i => i.sib) ? 14 : 0));
+    const top = above(unit, 0), r = row(unit.kids, 0) || { items: [], links: [], kids: [], x0: -40, x1: 40, y1: 0, top: {} }, c = (Math.min(...Object.values(r.top).map(t => t[0]), 0) + Math.max(...Object.values(r.top).map(t => t[0]), 0)) / 2, items = r.items.slice(), up = -(R + 9 + 14 + RP + 36 + (relRow ? 17 : 0) + (top ? (top.sib ? 14 : 0) + top.more : 0));
     if (top) { drops(r, () => unit, c, up + (top.n > 1 ? 0 : RP), unit, 0); top.items.forEach(i => items.push(Object.assign({}, i, { x: i.x + c, y: i.y + up }))); top.links.forEach(l => r.links.push(shift(l, c, up))); }
     else if (unit.kids.length) { drops(r, () => unit, c, -R - 40, unit, 0); items.push({ ghost: true, x: c, y: -R - 64 }); }
-    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = r.y1; items.forEach(i => { const hw = i.ghost ? 100 : i.slot || i.band ? 6 : i.row ? (i.w + 1) / 2 : 56; x0 = Math.min(x0, i.x - hw); x1 = Math.max(x1, i.x + hw); y0 = Math.min(y0, i.y - (i.ghost ? 24 : (i.r || 0) + 9)); if (!i.slot && !i.ghost && !i.band) y1 = Math.max(y1, i.y + i.r + 40); });
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = r.y1; items.forEach(i => { const hw = i.ghost ? 100 : i.slot || i.band ? 6 : i.row ? i.hw : 56; x0 = Math.min(x0, i.x - hw); x1 = Math.max(x1, i.x + hw); y0 = Math.min(y0, i.y - (i.ghost ? 24 : (i.r || 0) + 9)); if (!i.slot && !i.ghost && !i.band) y1 = Math.max(y1, i.y + i.r + 40); });
+    r.links.forEach(l => l.pts.forEach(q => { x0 = Math.min(x0, q[0] - 2); x1 = Math.max(x1, q[0] + 2); }));
     const map = {}; items.forEach(i => { i.x -= x0; i.y -= y0; if (i.id) map[i.id] = i; }); r.links = r.links.map(l => shift(l, -x0, -y0));
     /* relatives who married each other stand in their own places, joined by a dashed line */
     Object.values(ix.u).forEach(u => { if (u.a && u.b && inRow.has(u.a) && inRow.has(u.b) && !edges.some(e => e.unit === u)) edges.push({ link: [u.a, u.b], unit: u }); });
@@ -101,17 +110,17 @@ const Tree = (() => {
     const id = i.id, p = P(id), ix = S.ix, focus = S.focus, num = ix.num[id]; let el = nodesEl.get(id);
     const rl = focus && id !== focus && pos.lit.has(id) ? short(rel(focus, id)) : '';
     const sp = Core.spousesOf(ix, id).map(s => shown(P(s))).join(', ');
-    const key = [num, p.v, p.photo, p.deceased, p.name, i.r, i.w, i.lw, i.lv, i.li, i.ct, i.kids, i.opened, i.sib, rl, i.grp, sp, i.row, i.type, ix.branch[id], focus === id].join('|');
+    const key = [num, p.v, p.photo, p.deceased, p.name, i.r, i.w, i.lw, i.f, i.fm && i.fm.toFixed(2), i.lv, i.li, i.ct, i.kids, i.opened, i.sib, rl, i.grp, sp, i.row, i.type, ix.branch[id], focus === id].join('|');
     let born = false; if (!el) { el = h('div'); nodesEl.set(id, el); world.append(el); born = begun; }
     if (el._k !== key) {
-      el._k = key; const c = color(id); el.style.cssText = `--r:${i.r}px;--w:${i.w}px;--lw:${i.lw}px;--lv:${i.lv};--li:${i.li || 0};--ct:${i.ct};` + (c ? `--c:${c};--cn:${ONC}` : '');
+      el._k = key; const c = color(id); el.style.cssText = `--r:${i.r}px;--w:${i.w}px;--lw:${i.lw}px;--lv:${i.lv};--li:${i.li || 0};--ct:${i.ct};${i.f ? `--f:${i.f}px;` : ''}${i.fm && i.fm < 1.32 ? `--fm:${i.fm.toFixed(2)};` : ''}` + (c ? `--c:${c};--cn:${ONC}` : '');
       const kidsTxt = i.kids ? i.kids + (i.kids === 1 ? ' child' : ' children') : '';
       el.replaceChildren(h('button', { cls: 'n', 'data-id': id, 'aria-label': [num && 'Number ' + num, shown(p), rl, life(p), kidsTxt].filter(Boolean).join(', ') }, num && h('span', { cls: 'numb' }, num), h('span', { cls: 'face' }, p.photo ? img(p.photo) : initials(p)),
         h('span', { cls: 'lab' }, h('b', {}, shown(p)), rl && h('i', { cls: i.grp ? 'g' : '' }, rl), i.type === 'adopted' || i.type === 'step' ? h('span', { cls: 'det' }, i.type === 'adopted' ? 'Adopted' : 'Step-child') : null, h('span', { cls: 'det' }, life(p)), h('span', { cls: 'det' }, p.town), i.row && sp && h('span', { cls: 'det' }, 'Married to ' + sp))));
       if (i.kids) el.append(h('button', { cls: 'chip', 'data-chip': id, 'aria-expanded': String(!!i.opened), 'aria-label': (i.opened ? 'Close ' : 'Open ') + kidsTxt + ' of ' + p.name }, h('span', {}, i.opened ? '▴ ' + i.kids : '▾ ' + i.kids)));
       if (i.sib > 0) el.append(h('button', { cls: 'chip', 'data-sib': id, 'aria-label': 'Show brothers and sisters of ' + p.name, style: { left: '-54px', width: '108px' } }, h('span', {}, '+' + i.sib + (i.sib === 1 ? ' sibling' : ' siblings'))));
     }
-    el.className = 'node' + (i.row ? ' row' + (i.alt ? ' alt' : '') : ' big') + (p.deceased ? ' late' : '') + (faded ? ' fade' : '') + (id === focus ? ' focus' : '') + (born || el._born > Date.now() - 500 ? ' new' : ''); if (born) el._born = Date.now(); el.style.transform = `translate(${i.x}px,${i.y}px)`; el._seen = true;
+    el.className = 'node' + (i.row ? ' row' + (i.alt ? ' alt' : '') + (i.two ? ' two' : '') : ' big' + (i.kids || i.sib > 0 ? '' : ' free')) + (p.deceased ? ' late' : '') + (faded ? ' fade' : '') + (id === focus ? ' focus' : '') + (born || el._born > Date.now() - 500 ? ' new' : ''); if (born) el._born = Date.now(); el.style.transform = `translate(${i.x}px,${i.y}px)`; el._seen = true;
   }
   function short(r) { return r ? r.short : ''; }
 
@@ -147,11 +156,11 @@ const Tree = (() => {
     ty += pad; apply();
   }
   function fit() { const q = [z, tx, ty]; hidePanel(); const [a, b] = fitZoom(), W = view.clientWidth, H = view.clientHeight; z = Math.min(a, b); tx = (W - pos.w * z) / 2; ty = Math.max(lid() + 4, (H - 64 - pos.h * z) / 2); glide(q); }
-  let raf, restT; function apply() { cancelAnimationFrame(raf); raf = requestAnimationFrame(paint); }
+  let raf, restT, tour; function apply() { cancelAnimationFrame(raf); raf = requestAnimationFrame(paint); }
   function paint() { world.style.transform = `translate(${tx}px,${ty}px) scale(${z})`; world.classList.toggle('z0', z < .58); world.classList.toggle('z2', z > 1.55); if (fly) return; clearTimeout(restT); restT = setTimeout(rest, world._fs ? 110 : 0); }
   /* sizes that make every name be laid out again are set only once the movement has stopped */
   function rest() { const f = Math.min(1.32, Math.max(1, 1 / z)).toFixed(2); if (world._fs !== f) { world._fs = f; world.style.setProperty('--fs', f); } }
-  function halt() { if (fly) cancelAnimationFrame(fly); fly = 0; }
+  function halt() { clearTimeout(tour); if (fly) cancelAnimationFrame(fly); fly = 0; }
   /* from where the tree was to where it should be, in one smooth movement */
   function glide(from, ms) {
     halt(); const [z0, x0, y0] = from, z1 = z, x1 = tx, y1 = ty; if (calm() || Math.abs(z1 / z0 - 1) < .003 && Math.hypot(x1 - x0, y1 - y0) < 2) return apply();
@@ -195,7 +204,12 @@ const Tree = (() => {
     S.root = p.unit && p.unit.id; S.open = new Set(p.chain || []); panel(); draw();
   }
   function whole() { S.focus = null; S.root = null; S.open = new Set(); panel(); draw(); }
-  function all() { const q = [z, tx, ty], any = S.open.size; S.focus = null; S.open = new Set(any ? [] : Object.keys(S.ix.p).filter(i => Core.kidsOf(S.ix, i).length)); panel(); draw(true); fit(); if (z < .3) { z = .3; const t = pos.map[pos.unit.a || pos.unit.b] || pos.items[0]; tx = view.clientWidth / 2 - t.x * z; ty = 70 - Math.min(0, t.y * z - 60); glide(q); } }
+  /* Open all: first the whole family at once, then near enough to read the names, beginning with yourself */
+  function all() {
+    const any = S.open.size; S.focus = null; S.open = new Set(any ? [] : Object.keys(S.ix.p).filter(i => Core.kidsOf(S.ix, i).length)); panel(); draw(true); fit(); if (Math.min(...fitZoom()) >= .58) return;
+    const top = pos.map[pos.unit.a || pos.unit.b], i = pos.map[me().personId] || pos.unit.kids.map(k => pos.map[k.id]).filter(Boolean).sort((a, b) => top ? Math.abs(a.x - top.x) - Math.abs(b.x - top.x) : 0)[0] || top || pos.items[0], near = () => { const q = [z, tx, ty]; z = wide ? .85 : .74; const W = view.clientWidth; tx = pos.w * z < W ? (W - pos.w * z) / 2 : Math.max(W - 24 - pos.w * z, Math.min(24, W / 2 - i.x * z)); ty = view.clientHeight * .4 - i.y * z; glide(q, 900); const e = nodesEl.get(i.id); if (e) e.classList.add('here'); };
+    if (calm()) near(); else tour = setTimeout(() => { if (view.isConnected) near(); }, 1300);
+  }
   /* a small bar over the tree. It goes away by itself, when the tree is moved, or with the cross */
   let panelEl, panelT;
   function hidePanel() { clearTimeout(panelT); if (panelEl && !panelEl.hidden) panelEl.classList.add('gone'); }
