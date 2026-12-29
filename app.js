@@ -88,7 +88,7 @@ function waitScreen() {
   clearTimeout(waitTimer); gate([h('h1', {}, 'Almost there'), h('p', {}, 'This phone is new. An Admin of your family must allow it. Please ask them to open the app and tap Allow. If you are the Admin, open the app on your other phone or computer.'), h('div', { cls: 'spin' }), h('p', { cls: 'note' }, 'This page opens by itself when they do. You can also come back later today.'), btn('Cancel', async () => { await forget(); start(); })]);
   const look = async () => { if (!S.token) return; try { await refresh(true); api('trust', { dev: phoneKey() }).catch(() => { }); Lock.offer(); } catch (e) { if (S.token && !S.data) waitTimer = setTimeout(look, 5000); } }; waitTimer = setTimeout(look, 4000);
 }
-async function entered(r, pin) { await DB.clear(); S.token = r.token; await DB.set('token', r.token); await Lock.learn(pin); if (r.wait) return waitScreen(); skeleton(); try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { } await refresh(true); Lock.offer(); }
+async function entered(r, pin) { own('news', '12'); await DB.clear(); S.token = r.token; await DB.set('token', r.token); await Lock.learn(pin); if (r.wait) return waitScreen(); skeleton(); try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { } await refresh(true); Lock.offer(); }
 function start(msg) {
   gate([h('h1', {}, 'Family Tree'), h('p', {}, 'This is a private family app. Sign in with your mobile number and PIN.'), field('Mobile number', h('input', { id: 'mobile', type: 'tel', autocomplete: 'tel' })), pinInput('pin', '6-digit PIN'), CFG.demo && h('p', { cls: 'note' }, 'In this preview, use 9000000001 and PIN 246810, or pick a person at the top.'), doBtn('Sign in', async () => { const pin = val('pin'); await entered(await api('signin', { mobile: val('mobile'), pin, device: device(), dev: phoneKey() }), pin); }, 'main'), h('p', { cls: 'note' }, 'New here, or forgot your PIN? Ask an Admin of your family for a link.')], msg); app.querySelector('.gate').before(Install.bar());
 }
@@ -108,13 +108,21 @@ async function acceptScreen(code) {
 /* a link made for someone outside. The code leaves the address bar too, and stays in this tab only */
 function shareCode() { const m = /^#s=([^&]*)/.exec(location.hash); if (m) { const c = m[1].replace(/%[0-9a-f]{2}/gi, '').replace(/[^a-z0-9]/g, ''); clean(); try { sessionStorage.setItem('shared', c); } catch (e) { } return c; } try { if (/^#i=/.test(location.hash)) sessionStorage.removeItem('shared'); return sessionStorage.getItem('shared'); } catch (e) { return null; } }
 function clean() { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } }
+/* told once, to people who used the app before it changed */
+function news() {
+  if (CFG.demo || own('news')) return; let n = 0, last = 0; const touch = () => last = Date.now(); addEventListener('pointerdown', touch, true);
+  const t = setInterval(() => {
+    if (!S.data || ++n > 80) return clearInterval(t); if (S.tab !== 'tree' || stack.length || S.as || Date.now() - last < 1500 || document.querySelector('.applock') || document.visibilityState !== 'visible') return; clearInterval(t); removeEventListener('pointerdown', touch, true); own('news', '12');
+    const line = (ic, b, s) => h('div', { cls: 'item' }, h('span', { cls: 'pic1' }, icon(ic)), h('span', { cls: 't' }, h('b', {}, b), h('small', {}, s))), it = sheet('A new look, and more privacy', [h('div', { cls: 'list' }, line('shield', 'You decide who sees what', 'For each thing about you, even for one person'), line('only', 'Share with one person', 'Tap Share on a page, photo or story'), line('video', 'Short videos', 'Add them on a person’s page'), line('wheel', 'Wheel and Homes', 'Two new ways to see the family')), h('p', { cls: 'note' }, 'What was hidden before is still hidden.'), h('div', { cls: 'btns fill' }, btn('Close', () => pop(it)), me().personId && btn('Who can see what', () => { pop(it); privacyScreen(); }, 'main'))]);
+  }, 1500);
+}
 (async function boot() {
   if (CFG.demo) await CFG.demoStart(); const link = shareCode(); if (link !== null) return Outside.open(link); const code = CFG.demo || CFG.api ? inviteCode() : null; if (code !== null) return acceptScreen(code);
   if (!CFG.demo && !CFG.api) { gate([h('h1', {}, 'Family Tree'), h('p', {}, 'This private app is being set up. Please come back later.')]); return; }
   S.token = await DB.get('token'); S.keepOrder = await DB.get('keepOrder'); if (!S.token) return start();
   await Lock.gateway(); if (!S.token) return;
   const d = await DB.get('data'); if (d) { try { setData(d); shell(); } catch (e) { console.error(e); S.data = S.ix = null; } } else skeleton();
-  try { await refresh(); if (S.data.secure) { api('trust', { dev: phoneKey() }).catch(() => { }); Lock.begin(); } } catch (e) { if (e.code === 'wait') return waitScreen(); if (S.token && !S.data) { gate([h('p', {}, e.message), btn('Try again', () => location.reload(), 'main')]); } } runQueue();
+  try { await refresh(); if (S.data.secure) { api('trust', { dev: phoneKey() }).catch(() => { }); Lock.begin(); } news(); } catch (e) { if (e.code === 'wait') return waitScreen(); if (S.token && !S.data) { gate([h('p', {}, e.message), btn('Try again', () => location.reload(), 'main')]); } } runQueue();
 })();
 addEventListener('hashchange', () => { if (/^#i=/.test(location.hash)) { shareCode(); acceptScreen(inviteCode()); } else if (/^#s=/.test(location.hash)) Outside.open(shareCode()); });
 if (!CFG.demo && 'serviceWorker' in navigator) (() => {
