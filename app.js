@@ -37,7 +37,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 addEventListener('online', () => { if (S.token) { refresh().then(runQueue).catch(() => { }); } }); addEventListener('offline', () => setOnline(false));
 
 async function forget() { S.token = null; S.tab = 'tree'; S.data = S.ix = null; S.focus = null; S.root = null; S.open = new Set(); S.up = null; mainEl = stripEl = null; urls.forEach(u => URL.revokeObjectURL(u)); urls.clear(); query = ''; document.title = 'Family Tree'; await DB.clear(); }
-function gate(kids, msg) { popAll(); app.className = ''; const f = h('form', { onsubmit: e => { e.preventDefault(); const b = f.querySelector('.btn.main'); if (b) b.click(); } }, msg && h('p', { cls: 'note' }, msg), kids); app.replaceChildren(CFG.demo ? CFG.demoBar(true) : h('span', { hidden: true }), h('div', { cls: 'gate' }, h('div', { style: { width: '100%', maxWidth: '420px' } }, mark(), f))); return f; }
+function gate(kids, msg) { popAll(); app.className = ''; const f = h('form', { onsubmit: e => { e.preventDefault(); const b = f.querySelector('.btn.main'); if (b) b.click(); } }, msg && h('p', { cls: 'note' }, msg), kids, h('button', { type: 'submit', hidden: true })); app.replaceChildren(CFG.demo ? CFG.demoBar(true) : h('span', { hidden: true }), h('div', { cls: 'gate' }, h('div', { style: { width: '100%', maxWidth: '420px' } }, mark(), f))); return f; }
 const val = id => document.getElementById(id).value;
 async function entered(r) { await DB.clear(); S.token = r.token; await DB.set('token', r.token); gate([h('p', {}, 'Opening the tree…'), h('div', { cls: 'spin' })]); try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { } await refresh(true); }
 function start(msg) {
