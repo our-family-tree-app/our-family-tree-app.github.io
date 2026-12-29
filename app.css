@@ -31,6 +31,8 @@ nav.tabs button[aria-current=page]::before{content:"";position:absolute;top:0;wi
 .demo span{white-space:nowrap}
 .strip{background:var(--field2);padding:8px 16px;display:flex;gap:8px;align-items:center;flex:none;font-size:16px}
 .strip>span{flex:1}
+.applock{position:fixed;inset:0;z-index:1000;overflow:auto;background:var(--brand);color:#fff;display:grid;place-items:center;padding:24px 16px}.applock>div{width:100%;max-width:420px}.applock .mark{width:112px;margin:0 auto 14px;display:block}
+.applock form{background:var(--bg);color:var(--ink);border-radius:20px;padding:24px 18px;display:grid;gap:16px}
 .install{background:var(--gold);color:var(--ongold);padding:6px 4px 6px 16px;display:flex;gap:6px;align-items:center;flex:none;font-size:16px;line-height:1.25}
 .install>span{flex:1}.install .btn{background:#2a1218;border-color:#2a1218;color:#fff}
 .steps{margin:0;padding-left:24px}.steps li{margin:8px 0}

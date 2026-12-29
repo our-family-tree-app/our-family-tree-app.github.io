@@ -146,5 +146,11 @@ async function save(ops, note, msg) {
 }
 async function download(name, blob) {
   if (CFG.demo && window.claude && claude.use) { const d = await claude.use('downloads').catch(() => null); if (d) { try { await d.save({ filename: name, data: blob }); return true; } catch (e) { toast('The file was not saved.'); return false; } } }
+  if (window.FamilyApp) {
+    const STEP = 3 * 2 ** 18; let ok = true;
+    for (let o = 0; ok && (o < blob.size || !o); o += STEP) { const s = await new Promise((y, n) => { const r = new FileReader(); r.onload = () => y(r.result.split(',')[1] || ''); r.onerror = n; r.readAsDataURL(blob.slice(o, o + STEP)); }); ok = FamilyApp.piece(s, !o); }
+    if (ok) ok = await new Promise(r => { window.familyAppSaved = r; FamilyApp.save(name, (blob.type || 'application/octet-stream').split(';')[0]); });
+    if (!ok) toast('The file was not saved.'); return ok;
+  }
   const u = URL.createObjectURL(blob), a = h('a', { href: u, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); return true;
 }
