@@ -1,6 +1,6 @@
 /* The tree: works out where everybody stands, draws it, and handles zoom, drag and taps. */
 const Tree = (() => {
-  let view, world, lines, nodesEl = new Map(), extra = [], pos, box, z = 1, tx = 0, ty = 0, sizeKey = '', wide;
+  let view, world, lines, nodesEl = new Map(), extra = [], pos, box, z = 1, tx = 0, ty = 0, sizeKey = '', wide, fly = 0, lineKey = '', begun = false;
   const R = 19, RB = 30, RS = 24, RP = 23;
 
   /* which row to show, and which branches must be open, for the person in focus */
@@ -38,6 +38,8 @@ const Tree = (() => {
       if (opened.length > 1) { kids.forEach((k, i) => { let x = prev + pitch; const b = blocks[k.id]; if (b) { x = Math.max(x, right + 26 - b.x0); right = x + b.x1; } xs.push(x); prev = x; }); const c = (xs[0] + xs[n - 1]) / 2; for (let i = 0; i < n; i++) xs[i] -= c; }
       else for (let i = 0; i < n; i++) xs.push((i % per) * pitch - half + (Math.floor(i / per) % 2 ? 0 : 0));
       const step = rowH + 52, last = (rows - 1) * step + rowH;
+      /* in a tight row, neighbours who are the same to this person share one label: "Younger brothers" */
+      const run = {}, tag = k => k && lit.has(k.id) && k.id !== focus && !blocks[k.id] ? short(rel(focus, k.id)) : ''; if (relRow) for (let i = 0, j; i < n; i = j) { const t = tag(kids[i]); for (j = i + 1; j < n && t && j % per && tag(kids[j]) === t; j++); if (j - i > 1 && (alt || t.length * 6.7 > pitch - 4)) { for (let q = i; q < j; q++) run[kids[q].id] = 1; out.items.push({ band: /wife$/.test(t) ? t.replace(/wife$/, 'wives') : /child$/.test(t) ? t + 'ren' : t + 's', x: (xs[i] + xs[j - 1]) / 2, y: Math.floor(i / per) * step + R + (alt ? 38 : 22), w: xs[j - 1] - xs[i] + pitch - 10 }); } }
       kids.forEach((k, i) => {
         const r = Math.floor(i / per), y = r * step, x = xs[i], op = blocks[k.id]; out.top[k.id] = [x, y - R - 9, r];
         if (op) {
@@ -47,7 +49,7 @@ const Tree = (() => {
           out.items.push({ slot: k.id, x, y: y - R - 9 }); const mid = last + 8;
           out.links.push({ pts: [[x, y - R - 9], [x, mid], [x + s, mid], [x + s, by - RB]], id: k.id, open: true, lit: k.id === focus });
           out.y1 = Math.max(out.y1 || 0, by + op.y1); out.x0 = Math.min(out.x0 || 0, x + s + op.x0); out.x1 = Math.max(out.x1 || 0, x + s + op.x1);
-        } else out.items.push({ id: k.id, x, y, r: R, row: true, w: pitch - 1, lw: alt ? Math.min(pitch * 2 - 6, 100) : pitch - 1, lv: alt && i % per % 2 ? lvH : 0, li: alt ? lvH - (i % per % 2 ? lvH : 0) : 0, alt, ct: R + 4 + labH + 2, kids: quiet ? 0 : Core.kidsOf(ix, k.id).length, type: k.type });
+        } else out.items.push({ id: k.id, x, y, r: R, row: true, w: pitch - 1, lw: alt ? Math.min(pitch * 2 - 6, 100) : pitch - 1, lv: alt && i % per % 2 ? lvH : 0, li: alt ? lvH - (i % per % 2 ? lvH : 0) : 0, alt, grp: !!run[k.id], ct: R + 4 + labH + 2, kids: quiet ? 0 : Core.kidsOf(ix, k.id).length, type: k.type });
       });
       out.x0 = Math.min(out.x0 || 0, ...xs.map(x => x - pitch / 2)); out.x1 = Math.max(out.x1 || 0, ...xs.map(x => x + pitch / 2)); out.y1 = Math.max(out.y1 || 0, last); out.kids = kids; out.rail = Math.min(...xs) - pitch / 2 + 1; return out;
     }
@@ -87,7 +89,7 @@ const Tree = (() => {
     const top = above(unit, 0), r = row(unit.kids, 0) || { items: [], links: [], kids: [], x0: -40, x1: 40, y1: 0, top: {} }, c = (Math.min(...Object.values(r.top).map(t => t[0]), 0) + Math.max(...Object.values(r.top).map(t => t[0]), 0)) / 2, items = r.items.slice(), up = -(R + 9 + 14 + RP + 36 + (relRow ? 17 : 0) + (top && top.items.some(i => i.sib) ? 14 : 0));
     if (top) { drops(r, () => unit, c, up + (top.n > 1 ? 0 : RP), unit, 0); top.items.forEach(i => items.push(Object.assign({}, i, { x: i.x + c, y: i.y + up }))); top.links.forEach(l => r.links.push(shift(l, c, up))); }
     else if (unit.kids.length) { drops(r, () => unit, c, -R - 40, unit, 0); items.push({ ghost: true, x: c, y: -R - 64 }); }
-    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = r.y1; items.forEach(i => { const hw = i.ghost ? 100 : i.slot ? 6 : i.row ? (i.w + 1) / 2 : 56; x0 = Math.min(x0, i.x - hw); x1 = Math.max(x1, i.x + hw); y0 = Math.min(y0, i.y - (i.ghost ? 24 : (i.r || 0) + 9)); if (!i.slot && !i.ghost) y1 = Math.max(y1, i.y + i.r + 40); });
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = r.y1; items.forEach(i => { const hw = i.ghost ? 100 : i.slot || i.band ? 6 : i.row ? (i.w + 1) / 2 : 56; x0 = Math.min(x0, i.x - hw); x1 = Math.max(x1, i.x + hw); y0 = Math.min(y0, i.y - (i.ghost ? 24 : (i.r || 0) + 9)); if (!i.slot && !i.ghost && !i.band) y1 = Math.max(y1, i.y + i.r + 40); });
     const map = {}; items.forEach(i => { i.x -= x0; i.y -= y0; if (i.id) map[i.id] = i; }); r.links = r.links.map(l => shift(l, -x0, -y0));
     /* relatives who married each other stand in their own places, joined by a dashed line */
     Object.values(ix.u).forEach(u => { if (u.a && u.b && inRow.has(u.a) && inRow.has(u.b) && !edges.some(e => e.unit === u)) edges.push({ link: [u.a, u.b], unit: u }); });
@@ -99,34 +101,37 @@ const Tree = (() => {
     const id = i.id, p = P(id), ix = S.ix, focus = S.focus, num = ix.num[id]; let el = nodesEl.get(id);
     const rl = focus && id !== focus && pos.lit.has(id) ? short(rel(focus, id)) : '';
     const sp = Core.spousesOf(ix, id).map(s => shown(P(s))).join(', ');
-    const key = [num, p.v, p.photo, p.deceased, p.name, i.r, i.w, i.lw, i.lv, i.li, i.ct, i.kids, i.opened, i.sib, rl, sp, i.row, i.type, ix.branch[id], focus === id].join('|');
-    if (!el) { el = h('div', { cls: 'node' }); nodesEl.set(id, el); world.append(el); }
+    const key = [num, p.v, p.photo, p.deceased, p.name, i.r, i.w, i.lw, i.lv, i.li, i.ct, i.kids, i.opened, i.sib, rl, i.grp, sp, i.row, i.type, ix.branch[id], focus === id].join('|');
+    let born = false; if (!el) { el = h('div'); nodesEl.set(id, el); world.append(el); born = begun; }
     if (el._k !== key) {
-      el._k = key; const c = color(id); el.style.cssText = `--r:${i.r}px;--w:${i.w}px;--lw:${i.lw}px;--lv:${i.lv};--li:${i.li || 0};--ct:${i.ct};` + (c ? `--c:${c};--cn:#fff` : '');
+      el._k = key; const c = color(id); el.style.cssText = `--r:${i.r}px;--w:${i.w}px;--lw:${i.lw}px;--lv:${i.lv};--li:${i.li || 0};--ct:${i.ct};` + (c ? `--c:${c};--cn:${ONC}` : '');
       const kidsTxt = i.kids ? i.kids + (i.kids === 1 ? ' child' : ' children') : '';
       el.replaceChildren(h('button', { cls: 'n', 'data-id': id, 'aria-label': [num && 'Number ' + num, shown(p), rl, life(p), kidsTxt].filter(Boolean).join(', ') }, num && h('span', { cls: 'numb' }, num), h('span', { cls: 'face' }, p.photo ? img(p.photo) : initials(p)),
-        h('span', { cls: 'lab' }, h('b', {}, shown(p)), rl && h('i', {}, rl), i.type === 'adopted' || i.type === 'step' ? h('span', { cls: 'det' }, i.type === 'adopted' ? 'Adopted' : 'Step-child') : null, h('span', { cls: 'det' }, life(p)), h('span', { cls: 'det' }, p.town), i.row && sp && h('span', { cls: 'det' }, 'Married to ' + sp))));
+        h('span', { cls: 'lab' }, h('b', {}, shown(p)), rl && h('i', { cls: i.grp ? 'g' : '' }, rl), i.type === 'adopted' || i.type === 'step' ? h('span', { cls: 'det' }, i.type === 'adopted' ? 'Adopted' : 'Step-child') : null, h('span', { cls: 'det' }, life(p)), h('span', { cls: 'det' }, p.town), i.row && sp && h('span', { cls: 'det' }, 'Married to ' + sp))));
       if (i.kids) el.append(h('button', { cls: 'chip', 'data-chip': id, 'aria-expanded': String(!!i.opened), 'aria-label': (i.opened ? 'Close ' : 'Open ') + kidsTxt + ' of ' + p.name }, h('span', {}, i.opened ? '▴ ' + i.kids : '▾ ' + i.kids)));
       if (i.sib > 0) el.append(h('button', { cls: 'chip', 'data-sib': id, 'aria-label': 'Show brothers and sisters of ' + p.name, style: { left: '-54px', width: '108px' } }, h('span', {}, '+' + i.sib + (i.sib === 1 ? ' sibling' : ' siblings'))));
     }
-    el.className = 'node' + (i.row ? ' row' + (i.alt ? ' alt' : '') : ' big') + (p.deceased ? ' late' : '') + (faded ? ' fade' : '') + (id === focus ? ' focus' : ''); el.style.left = i.x + 'px'; el.style.top = i.y + 'px'; el._seen = true;
+    el.className = 'node' + (i.row ? ' row' + (i.alt ? ' alt' : '') : ' big') + (p.deceased ? ' late' : '') + (faded ? ' fade' : '') + (id === focus ? ' focus' : '') + (born || el._born > Date.now() - 500 ? ' new' : ''); if (born) el._born = Date.now(); el.style.transform = `translate(${i.x}px,${i.y}px)`; el._seen = true;
   }
   function short(r) { return r ? r.short : ''; }
 
   function draw(keep) {
     if (!view || !view.isConnected || !S.ix) return;
     const W = view.clientWidth, H = view.clientHeight; if (!W || !H) return; wide = W >= 900;
-    const pl = plan(S.focus); if (!pl.unit) return; pos = layout(pl.unit, W); world.classList.toggle('still', pos.items.length > 140);
+    const pl = plan(S.focus); if (!pl.unit) return; const from = [z, tx, ty]; pos = layout(pl.unit, W); world.classList.toggle('still', pos.items.length > 140);
     nodesEl.forEach(e => e._seen = false); extra.forEach(e => e.remove()); extra = [];
     pos.items.forEach(i => {
       if (i.id) return drawNode(i, S.focus && !pos.lit.has(i.id));
-      const e = i.slot ? h('span', { cls: 'slot', style: { '--c': color(i.slot) } }) : h('button', { cls: 'ghost', 'data-ghost': '1' }, 'Parents not added yet'); e.style.left = i.x + 'px'; e.style.top = i.y + 'px'; extra.push(e); world.append(e);
+      const e = i.band ? h('span', { cls: 'band', 'aria-hidden': 'true', style: { width: i.w + 'px' } }, h('i', {}, i.band)) : i.slot ? h('span', { cls: 'slot', style: { '--c': color(i.slot) } }) : h('button', { cls: 'ghost', 'data-ghost': '1' }, 'Parents not added yet'); e.style.left = i.x + 'px'; e.style.top = i.y + 'px'; if (begun) e.classList.add('new'); extra.push(e); world.append(e);
     });
     nodesEl.forEach((e, id) => { if (!e._seen) { e.remove(); nodesEl.delete(id); } });
     const groups = {}; const d = l => l.marry ? `M${l.pts[0]}C${l.pts[1]} ${l.pts[2]} ${l.pts[3]}` : 'M' + l.pts.map(p => p.map(n => Math.round(n * 10) / 10)).join('L');
     pos.links.forEach(l => { const k = (l.lit ? '2' : l.open ? '1' : '0') + (l.dash ? 'd' : '') + '|' + (l.lit ? '' : l.open || l.marry ? color(l.id) || '' : ''); (groups[k] = groups[k] || []).push(d(l)); });
-    lines.replaceChildren(...Object.keys(groups).sort().map(k => { const [a, c] = k.split('|'), p = svg('path', { d: groups[k].join(''), class: (a[0] === '2' ? 'lit' : a[0] === '1' ? 'br' : '') + (a[1] ? ' dash' : '') }); if (c) p.style.stroke = c; return p; }));
-    if (!keep) auto(); else apply();
+    const key = JSON.stringify(groups); if (key !== lineKey) {
+      lineKey = key; lines.replaceChildren(...Object.keys(groups).sort().map(k => { const [a, c] = k.split('|'), lit = a === '2', p = svg('path', { d: groups[k].join(''), class: (a[0] === '2' ? 'lit' : a[0] === '1' ? 'br' : '') + (lit ? ' draw' : '') + (a[1] ? ' dash' : '') }); if (lit) p.setAttribute('pathLength', 1); if (c) p.style.stroke = c; return p; }));
+      if (begun && !calm()) { lines.classList.remove('in'); void lines.getBoundingClientRect(); lines.classList.add('in'); }
+    }
+    if (!keep) { auto(); if (begun) glide(from); } else apply(); begun = true;
   }
   function fitZoom() { const W = view.clientWidth, H = view.clientHeight - lid(); return [Math.min(1.5, W / (pos.w + 6)), Math.min(1.5, (H - 78) / (pos.h + 16))]; }
   function auto() { /* wide enough to see the row, near enough to read */
@@ -141,22 +146,42 @@ const Tree = (() => {
     if (pos.h * z > H - 70) { ty = 8; const o = [...S.open].map(i => pos.map[i]).filter(Boolean); if (o.length) ty = Math.min(8, Math.max(H - 70 - pos.h * z, H * .42 - Math.max(...o.map(i => i.y)) * z)); }
     ty += pad; apply();
   }
-  function fit() { hidePanel(); const [a, b] = fitZoom(), W = view.clientWidth, H = view.clientHeight; z = Math.min(a, b); tx = (W - pos.w * z) / 2; ty = Math.max(6, (H - 64 - pos.h * z) / 2); apply(); }
-  let raf; function apply() { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { world.style.transform = `translate(${tx}px,${ty}px) scale(${z})`; world.style.setProperty('--fs', Math.min(1.32, Math.max(1, 1 / z)).toFixed(2)); world.classList.toggle('z0', z < .58); world.classList.toggle('z2', z > 1.55); }); }
+  function fit() { const q = [z, tx, ty]; hidePanel(); const [a, b] = fitZoom(), W = view.clientWidth, H = view.clientHeight; z = Math.min(a, b); tx = (W - pos.w * z) / 2; ty = Math.max(lid() + 4, (H - 64 - pos.h * z) / 2); glide(q); }
+  let raf, restT; function apply() { cancelAnimationFrame(raf); raf = requestAnimationFrame(paint); }
+  function paint() { world.style.transform = `translate(${tx}px,${ty}px) scale(${z})`; world.classList.toggle('z0', z < .58); world.classList.toggle('z2', z > 1.55); if (fly) return; clearTimeout(restT); restT = setTimeout(rest, world._fs ? 110 : 0); }
+  /* sizes that make every name be laid out again are set only once the movement has stopped */
+  function rest() { const f = Math.min(1.32, Math.max(1, 1 / z)).toFixed(2); if (world._fs !== f) { world._fs = f; world.style.setProperty('--fs', f); } }
+  function halt() { if (fly) cancelAnimationFrame(fly); fly = 0; }
+  /* from where the tree was to where it should be, in one smooth movement */
+  function glide(from, ms) {
+    halt(); const [z0, x0, y0] = from, z1 = z, x1 = tx, y1 = ty; if (calm() || Math.abs(z1 / z0 - 1) < .003 && Math.hypot(x1 - x0, y1 - y0) < 2) return apply();
+    const cx = view.clientWidth / 2, cy = view.clientHeight / 2, a = [(cx - x0) / z0, (cy - y0) / z0], b = [(cx - x1) / z1, (cy - y1) / z1], T = ms || 420, t0 = performance.now();
+    cancelAnimationFrame(raf); [z, tx, ty] = from; const step = t => { const k = Math.min(1, Math.max(0, (t - t0) / T)), e = 1 - Math.pow(1 - k, 3); z = z0 * Math.pow(z1 / z0, e); tx = cx - (a[0] + (b[0] - a[0]) * e) * z; ty = cy - (a[1] + (b[1] - a[1]) * e) * z; if (k < 1) fly = requestAnimationFrame(step); else { fly = 0; z = z1; tx = x1; ty = y1; } paint(); };
+    fly = requestAnimationFrame(step);
+  }
+  const smooth = fn => { const q = [z, tx, ty]; fn(); glide(q, 260); };
   function clamp() { const W = view.clientWidth, H = view.clientHeight, m = 90; tx = Math.min(W - m, Math.max(m - pos.w * z, tx)); ty = Math.min(H - m, Math.max(m - pos.h * z, ty)); }
   function zoomAt(k, x, y) { const n = Math.min(4, Math.max(Math.min(.12, z), z * k)); tx = x - (x - tx) * n / z; ty = y - (y - ty) * n / z; z = n; clamp(); apply(); }
 
   function gestures() {
-    const pts = new Map(); let moved = 0, last;
+    const pts = new Map(); let moved = 0, last, vx = 0, vy = 0, vt = 0, press, held = false, tap = { t: 0 };
     const mid = () => { const a = [...pts.values()]; return a.length > 1 ? { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2, d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) } : { x: a[0].x, y: a[0].y, d: 0 }; };
     const at = e => { const b = view.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
-    view.addEventListener('pointerdown', e => { if (e.target.closest('.tools,.panel')) return; if (!pts.size) moved = 0; pts.set(e.pointerId, at(e)); last = mid(); });
-    addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; if (e.pointerType === 'mouse' && !e.buttons) { pts.clear(); return; } pts.set(e.pointerId, at(e)); const m = mid(); moved += Math.abs(m.x - last.x) + Math.abs(m.y - last.y) + Math.abs(m.d - last.d); if (moved > 8) { hidePanel(); tx += m.x - last.x; ty += m.y - last.y; if (m.d && last.d) zoomAt(m.d / last.d, m.x, m.y); else { clamp(); apply(); } } last = m; });
-    const up = e => { if (pts.delete(e.pointerId) && pts.size) last = mid(); }; addEventListener('pointerup', up); addEventListener('pointercancel', up);
-    view.addEventListener('wheel', e => { e.preventDefault(); hidePanel(); const p = at(e); zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0016)), p.x, p.y); }, { passive: false });
+    const v = view, live = () => v.isConnected; /* the tree can be shown again later: old listeners then do nothing */
+    view.addEventListener('pointerdown', e => {
+      if (e.target.closest('.tools,.panel,.views')) return; halt(); if (!pts.size) { moved = 0; held = false; } pts.set(e.pointerId, at(e)); last = mid(); vx = vy = 0; vt = e.timeStamp; clearTimeout(press);
+      const b = e.target.closest('button.n'); if (b && pts.size === 1 && e.pointerType !== 'mouse') press = setTimeout(() => { if (moved > 8 || !pts.size) return; held = true; buzz(18); quick(b.dataset.id); }, 480);
+    });
+    view.addEventListener('contextmenu', e => { const b = e.target.closest('button.n'); if (!b) return; e.preventDefault(); if (!held && matchMedia('(pointer:fine)').matches) quick(b.dataset.id); });
+    addEventListener('pointermove', e => { if (!live() || !pts.has(e.pointerId)) return; if (e.pointerType === 'mouse' && !e.buttons) { pts.clear(); return; } pts.set(e.pointerId, at(e)); const m = mid(); moved += Math.abs(m.x - last.x) + Math.abs(m.y - last.y) + Math.abs(m.d - last.d); if (moved > 8) { clearTimeout(press); hidePanel(); tx += m.x - last.x; ty += m.y - last.y; const dt = Math.max(1, e.timeStamp - vt); vt = e.timeStamp; if (m.d) vx = vy = 0; else { vx = vx * .6 + (m.x - last.x) / dt * .4; vy = vy * .6 + (m.y - last.y) / dt * .4; } if (m.d && last.d) zoomAt(m.d / last.d, m.x, m.y); else { clamp(); apply(); } } last = m; });
+    const up = e => { clearTimeout(press); if (!pts.delete(e.pointerId) || !live()) return; if (pts.size) { last = mid(); vx = vy = 0; } else if (moved > 8 && e.type === 'pointerup' && e.timeStamp - vt < 70 && Math.hypot(vx, vy) > .25 && !calm()) coast(); };
+    /* let go while moving: it rolls on and slows down */
+    function coast() { let t0 = performance.now(); const go = t => { const dt = Math.min(40, t - t0); t0 = t; tx += vx * dt; ty += vy * dt; const k = Math.exp(-dt / 260); vx *= k; vy *= k; clamp(); if (Math.hypot(vx, vy) > .02 && live()) fly = requestAnimationFrame(go); else fly = 0; paint(); }; fly = requestAnimationFrame(go); } addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    view.addEventListener('wheel', e => { e.preventDefault(); halt(); hidePanel(); const p = at(e); zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0016)), p.x, p.y); }, { passive: false });
     view.addEventListener('click', e => {
-      if (moved > 8) { moved = 0; e.stopPropagation(); return; } const b = e.target.closest('button'); if (!b) return; touchCheck();
-      if (b.dataset.id) focusOn(b.dataset.id); else if (b.dataset.chip) toggle(b.dataset.chip); else if (b.dataset.sib) focusOn(b.dataset.sib, true); else if (b.dataset.ghost) addParents();
+      if (held || moved > 8) { held = false; moved = 0; e.stopPropagation(); return; } const b = e.target.closest('button');
+      if (!b) { const p = at(e); if (e.timeStamp - tap.t < 320 && Math.hypot(p.x - tap.x, p.y - tap.y) < 30) { tap.t = 0; smooth(() => zoomAt(z > 1.7 ? .5 : 1.7, p.x, p.y)); } else tap = { t: e.timeStamp, x: p.x, y: p.y }; return; } touchCheck();
+      if (b.dataset.id || b.dataset.chip) buzz(6); if (b.dataset.id) { if (b.dataset.id === S.focus) openPerson(S.focus, b.querySelector('.face')); else focusOn(b.dataset.id); } else if (b.dataset.chip) toggle(b.dataset.chip); else if (b.dataset.sib) focusOn(b.dataset.sib, true); else if (b.dataset.ghost) addParents();
     });
   }
   function toggle(id) {
@@ -170,15 +195,15 @@ const Tree = (() => {
     S.root = p.unit && p.unit.id; S.open = new Set(p.chain || []); panel(); draw();
   }
   function whole() { S.focus = null; S.root = null; S.open = new Set(); panel(); draw(); }
-  function all() { const any = S.open.size; S.focus = null; S.open = new Set(any ? [] : Object.keys(S.ix.p).filter(i => Core.kidsOf(S.ix, i).length)); panel(); draw(true); fit(); if (z < .3) { z = .3; const t = pos.map[pos.unit.a || pos.unit.b] || pos.items[0]; tx = view.clientWidth / 2 - t.x * z; ty = 20 - Math.min(0, t.y * z - 60); apply(); } }
+  function all() { const q = [z, tx, ty], any = S.open.size; S.focus = null; S.open = new Set(any ? [] : Object.keys(S.ix.p).filter(i => Core.kidsOf(S.ix, i).length)); panel(); draw(true); fit(); if (z < .3) { z = .3; const t = pos.map[pos.unit.a || pos.unit.b] || pos.items[0]; tx = view.clientWidth / 2 - t.x * z; ty = 70 - Math.min(0, t.y * z - 60); glide(q); } }
   /* a small bar over the tree. It goes away by itself, when the tree is moved, or with the cross */
   let panelEl, panelT;
   function hidePanel() { clearTimeout(panelT); if (panelEl && !panelEl.hidden) panelEl.classList.add('gone'); }
   function waitPanel() { clearTimeout(panelT); panelT = setTimeout(() => panelEl.matches(':hover,:focus-within') ? waitPanel() : hidePanel(), 9000); }
-  const lid = () => panelEl && !panelEl.hidden && !panelEl.classList.contains('gone') ? panelEl.offsetHeight + 12 : 0;
+  const lid = () => panelEl && !panelEl.hidden && !panelEl.classList.contains('gone') ? panelEl.offsetHeight + 12 : 54;
   function panel() {
     if (!panelEl) return; const f = S.focus && P(S.focus); if (!f) S.focus = null; const u = plan(S.focus).unit, other = u && S.ix.main && u.id !== S.ix.main.id;
-    panelEl.replaceChildren(...(f ? [h('p', { 'aria-live': 'polite' }, h('b', {}, shown(f)), h('span', {}, Core.sentence(S.ix, S.focus))), btn('Full page', () => openPerson(S.focus), 'main small'), h('button', { type: 'button', cls: 'btn small', 'aria-label': 'How are we related?', onclick: () => relatedScreen(me().personId && me().personId !== S.focus ? me().personId : null, S.focus) }, 'Related?'), h('button', { type: 'button', cls: 'icon', 'aria-label': 'Hide this bar', onclick: hidePanel }, icon('close'))] : []));
+    panelEl.replaceChildren(...(f ? [h('p', { 'aria-live': 'polite' }, h('b', {}, shown(f)), h('span', {}, Core.sentence(S.ix, S.focus))), btn('Full page', () => openPerson(S.focus, view.querySelector('.node.focus .face')), 'main small'), h('button', { type: 'button', cls: 'btn small', 'aria-label': 'How are we related?', onclick: () => relatedScreen(me().personId && me().personId !== S.focus ? me().personId : null, S.focus) }, 'Related?'), h('button', { type: 'button', cls: 'icon', 'aria-label': 'Hide this bar', onclick: hidePanel }, icon('close'))] : []));
     const now = S.focus || ''; if (panelEl._for !== now) { panelEl._for = now; panelEl.classList.remove('gone'); if (f) waitPanel(); else clearTimeout(panelT); }
     panelEl.hidden = !f; view.classList.toggle('foc', !!(f || other)); allBtn.lastChild.textContent = f || other ? 'Whole family' : S.open.size ? 'Close all' : 'Open all'; addBtn.hidden = !f || canEdit(S.focus) === 'no';
     const pr = u && Core.orderProblem(S.ix, u); warnEl.replaceChildren(); warnEl.hidden = true;
@@ -186,9 +211,9 @@ const Tree = (() => {
   }
   let allBtn, addBtn, warnEl;
   function mount(main) {
-    nodesEl.clear(); extra = []; lines = svg('svg', { width: 1, height: 1 }); world = h('div', { cls: 'world' }); world.append(lines); panelEl = h('div', { cls: 'panel' }); warnEl = h('div', { cls: 'strip' });
+    halt(); nodesEl.clear(); extra = []; begun = false; lineKey = ''; lines = svg('svg', { width: 1, height: 1 }); world = h('div', { cls: 'world' }); world.append(lines); panelEl = h('div', { cls: 'panel' }); warnEl = h('div', { cls: 'strip' });
     allBtn = h('button', { onclick: () => view.classList.contains('foc') ? whole() : all() }, h('span', {}, 'Open all')); addBtn = h('button', { onclick: () => addRelative(S.focus) }, icon('plus'), 'Add');
-    view = h('div', { cls: 'view' }, world, panelEl, h('div', { cls: 'tools left' }, addBtn), h('div', { cls: 'tools' }, allBtn, h('button', { cls: 'zm', 'aria-label': 'Zoom out', onclick: () => zoomAt(.75, view.clientWidth / 2, view.clientHeight / 2) }, icon('minus')), h('button', { cls: 'zm', 'aria-label': 'Zoom in', onclick: () => zoomAt(1.34, view.clientWidth / 2, view.clientHeight / 2) }, icon('plus')), h('button', { onclick: fit }, 'Fit')));
+    view = h('div', { cls: 'view' }, world, Views.bar(), panelEl, h('div', { cls: 'tools left' }, addBtn), h('div', { cls: 'tools' }, allBtn, h('button', { cls: 'zm', 'aria-label': 'Zoom out', onclick: () => smooth(() => zoomAt(.7, view.clientWidth / 2, view.clientHeight / 2)) }, icon('minus')), h('button', { cls: 'zm', 'aria-label': 'Zoom in', onclick: () => smooth(() => zoomAt(1.45, view.clientWidth / 2, view.clientHeight / 2)) }, icon('plus')), h('button', { onclick: fit }, 'Fit')));
     main.append(warnEl, view); gestures(); panel(); draw(); new ResizeObserver(() => { const k = view.clientWidth + 'x' + view.clientHeight; if (k !== sizeKey) { sizeKey = k; draw(); } }).observe(view);
   }
   return { mount, draw: () => { if (S.focus && !P(S.focus)) S.focus = null; panel(); draw(true); }, focusOn, whole, state: () => ({ z, tx, ty, pos }) };

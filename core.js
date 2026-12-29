@@ -131,6 +131,30 @@ var Core = (function () {
     ps.forEach(function (p) { put(parentsOf(ix, p), 2); }); ks.forEach(function (k) { put(kidsOf(ix, k).map(function (x) { return x.id; }), 2); });
     return s;
   }
+  /* Close relatives by blood or marriage whom a person can never marry (mahram), and the husband or wife. It works the same from both sides.
+     Not counted: cousins, a brother's wife, a sister's husband, an uncle's or aunt's husband or wife, step-brothers and step-sisters.
+     Adopted children count as the family's own. A marriage that ended does not count. */
+  function mahramSet(ix, id) {
+    var s = {}; if (!ix.p[id]) return s; s[id] = 1;
+    function wed(x) { return unitsOf(ix, x).filter(function (u) { return u.src.status !== 'divorced'; }).map(function (u) { return partner(u, x); }).filter(Boolean); }
+    function kids(x) { return kidsOf(ix, x).filter(function (k) { return k.type !== 'step'; }).map(function (k) { return k.id; }); }
+    function walk(from, next) { var got = {}, q = [from], x; while (q.length) { x = q.pop(); next(x).forEach(function (y) { if (!got[y]) { got[y] = 1; q.push(y); } }); } return Object.keys(got); }
+    function up(x) { return walk(x, function (y) { var u = ix.birth[y]; return u ? [u.a, u.b].filter(Boolean) : []; }); }
+    function down(x) { return walk(x, kids); }
+    function sibs(x) { var u = ix.birth[x], o = []; if (!u) return o; u.kids.forEach(function (k) { if (k.type !== 'step') o.push(k.id); }); [u.a, u.b].forEach(function (y) { if (y) o = o.concat(kids(y)); }); return o; }
+    function put(l) { l.forEach(function (x) { s[x] = 1; }); }
+    var older = up(id), younger = down(id), row = sibs(id), mates = wed(id);
+    put(older); put(younger); put(row); row.forEach(function (x) { put(down(x)); }); older.forEach(function (x) { put(sibs(x)); put(wed(x)); }); younger.forEach(function (x) { put(wed(x)); });
+    put(mates); mates.forEach(function (x) { put(up(x)); put(down(x)); });
+    return s;
+  }
+  /* who sees a detail when nobody has chosen: the family's own rule, else the rule the app came with */
+  var CLOSED = { phone: 1, email: 1, address: 1, blood: 1, birth: 1 };
+  function startLevel(p, f, now, rules) {
+    rules = rules || {}; var r = (f === 'photo' && p.gender === 'f' && rules.photoF) || rules[f] || null;
+    if ((f === 'photo' || f === 'birthYear') && (p.minor || isMinor(p, now))) return r === 'C' ? r : 'B';
+    return r || (CLOSED[f] ? 'B' : 'F');
+  }
   function branchSet(ix, id) { /* person, spouses, descendants and their spouses */
     var s = {}, q = [id]; if (!ix.p[id]) return s; s[id] = 1;
     while (q.length) {
@@ -451,6 +475,6 @@ var Core = (function () {
     return '\uFEFF' + L.join('\r\n') + '\r\n';
   }
 
-  return { MON: MON, LANGS: LANGS, WORDS: WORDS, cleanDate: cleanDate, dateText: dateText, range: range, surelyBefore: surelyBefore, today: today, isMinor: isMinor, index: index, home: home, unitsOf: unitsOf, partner: partner, kidsOf: kidsOf, spousesOf: spousesOf, parentsOf: parentsOf, siblingsOf: siblingsOf, bloodSet: bloodSet, nearSet: nearSet, branchSet: branchSet, path: path, relation: relation, alsoBlood: alsoBlood, sentence: sentence, rowWord: rowWord, orderProblem: orderProblem, sortByDates: sortByDates, warnings: warnings, duplicates: duplicates, upcoming: upcoming, timeline: timeline, gedcom: gedcom, norm: norm };
+  return { MON: MON, LANGS: LANGS, WORDS: WORDS, cleanDate: cleanDate, dateText: dateText, range: range, surelyBefore: surelyBefore, today: today, isMinor: isMinor, index: index, home: home, unitsOf: unitsOf, partner: partner, kidsOf: kidsOf, spousesOf: spousesOf, parentsOf: parentsOf, siblingsOf: siblingsOf, bloodSet: bloodSet, nearSet: nearSet, mahramSet: mahramSet, startLevel: startLevel, CLOSED: CLOSED, branchSet: branchSet, path: path, relation: relation, alsoBlood: alsoBlood, sentence: sentence, rowWord: rowWord, orderProblem: orderProblem, sortByDates: sortByDates, warnings: warnings, duplicates: duplicates, upcoming: upcoming, timeline: timeline, gedcom: gedcom, norm: norm };
 })();
 if (typeof module !== 'undefined') module.exports = Core;

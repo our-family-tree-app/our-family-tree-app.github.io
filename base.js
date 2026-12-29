@@ -1,6 +1,6 @@
 /* Small helpers: building the page (always as plain text), icons, storage on the phone, calls to the script. */
 'use strict';
-const S = { data: null, ix: null, tab: 'tree', focus: null, open: new Set(), online: navigator.onLine !== false, demo: null };
+const S = { data: null, ix: null, tab: 'tree', view: 'tree', as: null, focus: null, open: new Set(), online: navigator.onLine !== false, demo: null };
 const CFG = window.FT_CONFIG || { api: '' };
 
 function h(tag, props, ...kids) {
@@ -18,18 +18,20 @@ function add(e, kids) { for (const k of kids.flat(9)) if (k != null && k !== fal
 const ICONS = {
   tree: 'M12 4v5M5 20v-4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v4M12 9v11', home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', time: 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
   more: 'M5 12h.01M12 12h.01M19 12h.01', back: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7', close: 'M6 6l12 12M18 6L6 18', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', edit: 'M4 20l1-5L16 4l4 4L9 19z',
-  lock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3', camera: 'M4 8h4l2-3h4l2 3h4v11H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z', play: 'M7 5l12 7-12 7z', grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01', up: 'M6 14l6-6 6 6', down: 'M6 10l6 6 6-6', file: 'M6 3h8l4 4v14H6zM14 3v4h4', bin: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13', check: 'M5 13l5 5L20 7', cake: 'M4 20h16v-8H4zM4 15c3 2 5-2 8 0s5-2 8 0M12 12V8M12 5v.01', ring: 'M9 9a6 6 0 1 0 0 11 6 6 0 0 0 0-11zM15 9a6 6 0 1 1 0 11', lamp: 'M4 15c2 5 14 5 16 0zM12 12c-3-3 0-5 0-8 0 3 3 5 0 8z', link: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1'
+  lock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3', camera: 'M4 8h4l2-3h4l2 3h4v11H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z', play: 'M7 5l12 7-12 7z', grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01', up: 'M6 14l6-6 6 6', down: 'M6 10l6 6 6-6', file: 'M6 3h8l4 4v14H6zM14 3v4h4', bin: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13', check: 'M5 13l5 5L20 7', cake: 'M4 20h16v-8H4zM4 15c3 2 5-2 8 0s5-2 8 0M12 12V8M12 5v.01', ring: 'M9 9a6 6 0 1 0 0 11 6 6 0 0 0 0-11zM15 9a6 6 0 1 1 0 11', lamp: 'M4 15c2 5 14 5 16 0zM12 12c-3-3 0-5 0-8 0 3 3 5 0 8z', eye: 'M2 12c4-7 16-7 20 0-4 7-16 7-20 0zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', share: 'M18 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM6 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM18 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM8.6 10.6l6.8-3.6M8.6 13.4l6.8 3.6', heart: 'M12 20C5 15 3 11.500 3 8.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 9 1.500c0 3-2 6.500-9 11.500z', video: 'M3 7h12v10H3zM15 11l6-3v8l-6-3', wheel: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v6M4.500 16.500l5-3M19.500 16.500l-5-3', homes: 'M3 11l5-5 5 5v8H3zM13 13l4-4 4 4v6h-8M7 19v-4h2v4', star: 'M12 2l2.900 4.900H20v5.100l2 0-4 4v4h-4.100L12 22l-1.900-2H6v-4l-4-4 4-0V6.900h5.100z', quiz: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.4-1 .9-1 1.700M12 16.500v.01', shield: 'M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM9 12l2 2 4-4', people: 'M9 5a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7zM2.500 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 5.500a3 3 0 0 1 0 6M18 14.500c2.300.8 3.500 2.600 3.500 5.500', person: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4.500 21c0-4.500 3.300-7 7.500-7s7.500 2.500 7.500 7', except: 'M10 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM3 21c0-4.500 3-7 7-7M16 15l5 5M21 15l-5 5', only: 'M10 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM3 21c0-4.500 3-7 7-7M14.500 18l2.500 2.500 4.500-5', globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18', pause: 'M8 5v14M16 5v14', ask: 'M4 5h16v11H11l-4 4v-4H4zM9.500 9a2.500 2 0 1 1 3.500 1.800c-.7.3-1 .6-1 1.200M12 13.500v.01', phone: 'M6 3h4l1.500 5-2.500 1.500a12 12 0 0 0 5.500 5.500L16 12.500l5 1.500v4c0 1.700-1.300 3-3 3C10 20.500 3.500 14 3 6c0-1.700 1.300-3 3-3z', palette: 'M12 3a9 9 0 0 0 0 18c2 0 2-1.500 1.300-2.500-.8-1.300 0-2.500 1.700-2.500h2c2.500 0 4-1.500 4-4 0-5-4-9-9-9zM7.500 11v.01M10.500 7.500v.01M15 7.500v.01', bulb: 'M9 18h6M10 21h4M8.500 15c-2-1.300-3-3.200-3-5.500a6.500 6.500 0 0 1 13 0c0 2.300-1 4.200-3 5.500z', link: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1'
 };
 function svg(tag, at) { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in at) e.setAttribute(k, at[k]); return e; }
-function icon(n) { const s = svg('svg', { class: 'i', viewBox: '0 0 24 24', 'aria-hidden': 'true' }); s.append(svg('path', { d: ICONS[n] })); if (n === 'more' || n === 'grip') s.style.strokeWidth = 3.4; return s; }
+function icon(n) { const s = svg('svg', { class: 'i', viewBox: '0 0 24 24', 'aria-hidden': 'true' }); s.append(svg('path', { d: ICONS[n] })); if (n === 'more' || n === 'grip') s.style.strokeWidth = 3.4; if (n === 'palette' || n === 'quiz') s.style.strokeLinecap = 'round'; return s; }
 /* the app's own mark: a row of brothers and sisters under one couple */
 function mark(color) {
   const s = svg('svg', { class: 'mark', viewBox: '0 0 120 84', 'aria-hidden': 'true' });
-  s.append(svg('path', { d: 'M46 16h28M60 16v26M14 60V42h92v18M45 60V42M75 60V42', fill: 'none', stroke: color || '#f3a71b', 'stroke-width': 4 }));
-  [[44, 16, 12, '#fff'], [76, 16, 12, '#fff'], [14, 64, 12, '#f3a71b'], [45, 64, 12, '#e2607f'], [75, 64, 12, '#4fb0a5'], [106, 64, 12, '#8d9be8']].forEach(c => s.append(svg('circle', { cx: c[0], cy: c[1], r: c[2], fill: c[3], stroke: color || '#861f41', 'stroke-width': 3 })));
+  s.append(svg('path', { d: 'M46 16h28M60 16v26M14 60V42h92v18M45 60V42M75 60V42', fill: 'none', stroke: color || '#e5ab3d', 'stroke-width': 4 }));
+  [[44, 16, 12, '#fff'], [76, 16, 12, '#fff'], [14, 64, 12, '#e5ab3d'], [45, 64, 12, '#e47a6b'], [75, 64, 12, '#7fd0b4'], [106, 64, 12, '#9db4f0']].forEach(c => s.append(svg('circle', { cx: c[0], cy: c[1], r: c[2], fill: c[3], stroke: color || '#06382c', 'stroke-width': 3 })));
   return s;
 }
 const uid = () => { const a = crypto.getRandomValues(new Uint8Array(10)); return Array.from(a, b => b.toString(16).padStart(2, '0')).join(''); };
+const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches; /* people who asked their phone for less movement get none */
+const buzz = n => { try { navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive && navigator.vibrate(n || 10); } catch (e) { } };
 const btn = (label, fn, cls, ic) => h('button', { type: 'button', cls: 'btn ' + (cls || ''), onclick: fn }, ic && icon(ic), label);
 
 /* ---------- storage on this phone ---------- */
@@ -44,13 +46,24 @@ const DB = (() => {
   };
 })();
 
+/* ---------- colours: the family's choice, or this person's own on this phone ---------- */
+const COLOURS = [['green', 'Emerald and gold', '#0a5a48', '#e5ab3d'], ['maroon', 'Maroon and marigold', '#861f41', '#f3a71b'], ['blue', 'Blue and gold', '#1f3f8a', '#f0b13c'], ['plum', 'Plum and gold', '#5f2a75', '#ecae45']];
+const own = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ''; v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) { return ''; } };
+function paintColours(family) {
+  if (family !== undefined) own('familyColour', family); const c = own('colour') || own('familyColour') || 'green', d = document.documentElement, l = own('light'); d.dataset.color = COLOURS.some(x => x[0] === c) ? c : 'green'; if (l) d.dataset.theme = l; else delete d.dataset.theme;
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = COLOURS.find(x => x[0] === d.dataset.color)[2];
+}
+paintColours();
+
 /* ---------- calls: at most two at once, with growing waits ---------- */
 let busy = 0; const waiting = [];
 async function slot() { if (busy >= 2) await new Promise(r => waiting.push(r)); busy++; }
 function free() { busy--; const n = waiting.shift(); if (n) n(); }
 class ApiError extends Error { constructor(r) { super(r.msg); this.code = r.code; this.more = r.more; } }
-const SAFE = new Set(['load', 'peek', 'language', 'photo.get', 'photo.put', 'photo.file', 'history', 'export', 'backup.list', 'save', 'chores', 'signout']);
+const SAFE = new Set(['load', 'peek', 'language', 'photo.get', 'photo.put', 'photo.file', 'history', 'export', 'backup.list', 'save', 'chores', 'signout', 'audience', 'share.peek', 'share.open', 'share.file', 'video.start', 'video.part', 'video.put', 'video.get', 'space', 'love', 'see.ask']);
+const LOOK = new Set(['load', 'photo.get', 'video.get', 'signout', 'checkPin']); /* all that is allowed while an Admin looks at the app as someone else */
 async function api(op, args, quick) {
+  if (S.as && !LOOK.has(op)) throw new ApiError({ code: 'look', msg: 'You are only looking. Tap Stop at the top to go back to your own view.' });
   const token = S.token, body = Object.assign({ op, token }, args); if (op === 'save') body.rid = uid();
   await slot();
   try {
@@ -59,7 +72,7 @@ async function api(op, args, quick) {
       try {
         if (CFG.local) r = await CFG.local(body);
         else {
-          const c = new AbortController(), t = setTimeout(() => c.abort(), op.startsWith('photo') || /import|export|backup/.test(op) ? 120000 : 45000);
+          const c = new AbortController(), t = setTimeout(() => c.abort(), /^(photo|video)|share\.file|import|export|backup/.test(op) ? 120000 : 45000);
           try { const f = await fetch(CFG.api, { method: 'POST', body: JSON.stringify(body), credentials: 'omit', redirect: 'follow', signal: c.signal }); r = await f.json(); } finally { clearTimeout(t); }
         }
         setOnline(true);
@@ -90,21 +103,23 @@ async function fetchThumbs() {
   }
 }
 async function full(id) { const k = 'f' + id; if (urls.has(k)) return urls.get(k); const f = (await api('photo.get', { ids: [id], size: 'full' })).files[id]; if (!f) return null; const b = toBlob(f), u = URL.createObjectURL(b); urls.set(k, u); return u; }
-function img(id, alt) { const i = h('img', { alt: alt || '' }); i.style.visibility = 'hidden'; thumb(id).then(u => { if (u) { i.src = u; i.style.visibility = ''; } }); return i; }
+function img(id, alt) { const i = h('img', { alt: alt || '', cls: 'ph', decoding: 'async' }), now = urls.get(id); if (now) { i.src = now; return i; } i.classList.add('wait'); thumb(id).then(u => { if (u) { i.onload = () => i.classList.remove('wait'); i.src = u; } }); return i; }
 
 const initials = p => { const w = p.name.replace(/[^\p{L}\p{N}\p{M}\s.]/gu, '').split(/\s+/).filter(Boolean); if (!w.length) return '?'; const f = x => Array.from(x)[0].toUpperCase(); return w.length === 1 ? f(w[0]) : f(w[0]) + (/^\d/.test(w[w.length - 1]) ? w[w.length - 1].slice(0, 3) : f(w[w.length - 1])); };
 const shown = p => (p.deceased ? 'Late ' : '') + p.name;
 const P = id => S.ix.p[id];
 /* one colour per branch: golden-angle steps never repeat closely, however many branches there are */
 function hue(i) { return [18, 200, 145, 275, 60, 330, 175, 240, 100, 300][i % 10] + Math.floor(i / 10) * 13; }
-function color(id) { const b = S.ix.branch[id]; return b == null ? null : `oklch(.5 .13 ${hue(b)})`; }
+function color(id) { const b = S.ix.branch[id]; return b == null ? null : `light-dark(oklch(.5 .125 ${hue(b)}),oklch(.71 .115 ${hue(b)}))`; }
+/* for writing on top of a branch colour, and for large areas in that colour */
+const ONC = 'light-dark(#fff,#0e1815)'; function deep(id) { const b = S.ix.branch[id]; return b == null ? null : `light-dark(oklch(.47 .115 ${hue(b)}),oklch(.38 .085 ${hue(b)}))`; }
 function face(id, r) { const p = P(id), c = color(id); return h('span', { cls: 'face', style: { '--c': p.deceased ? null : c, '--r': r ? r + 'px' : null }, 'aria-hidden': 'true' }, p.photo ? img(p.photo) : initials(p)); }
-function pill(id) { const n = S.ix.num[id]; return n ? h('span', { cls: 'pill', style: { '--c': color(id), '--cn': '#fff' } }, n) : null; }
+function pill(id) { const n = S.ix.num[id]; return n ? h('span', { cls: 'pill', style: { '--c': color(id), '--cn': ONC } }, n) : null; }
 function life(p) { const b = p.birth ? Core.dateText({ q: p.birth.q === 'about' ? 'about' : 'year', y: p.birth.y }) : '', d = p.death ? Core.dateText({ q: p.death.q === 'about' ? 'about' : 'year', y: p.death.y }) : ''; return p.deceased ? (b || d ? (b || '?') + ' to ' + (d || '?') : '') : b ? 'born ' + b : ''; }
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 function innerLabel() { const s = S.data.settings.innerLabel; if (s) return s; const m = S.ix.main; return m && m.kids.length ? cap(Core.rowWord(S.ix, m.kids.map(k => k.id))) : 'Brothers and sisters'; }
 function roleName(r) { return r === 'admin' ? 'Admin' : r === 'inner' ? ({ Brothers: 'Brother', Sisters: 'Sister', 'Brothers and sisters': 'Brother or sister' }[innerLabel()] || innerLabel()) : r === 'guest' ? 'In-law' : 'Family viewer'; }
-function tierName(t) { return t === 'F' ? 'Family' : t === 'C' ? 'Close family' : t === 'G' ? 'Close family and grandparents' : t === 'B' ? innerLabel() + ' only' : 'Only me'; }
+function tierName(t) { return t === 'F' ? 'Family' : t === 'M' ? 'Mahram rule' : t === 'C' ? 'Close family' : t === 'G' ? 'Close family and grandparents' : t === 'B' ? innerLabel() + ' only' : 'Only me'; }
 const me = () => S.data.me, isAdmin = () => me().role === 'admin', isInner = () => me().role === 'admin' || me().role === 'inner';
 let branchCache; function myBranch() { if (!branchCache || branchCache.ix !== S.ix) branchCache = { ix: S.ix, s: Core.branchSet(S.ix, me().personId) }; return branchCache.s; }
 /* yes, ask or no: only to choose which buttons to show. The script decides again by itself. */
@@ -118,8 +133,14 @@ const stack = []; let guard = false;
 function arm() { if (!guard) { try { history.pushState({ g: 1 }, ''); guard = true; } catch (e) { } } }
 addEventListener('popstate', () => { guard = false; if (stack.length) { const top = stack[stack.length - 1]; if (top.leave && !top.leave()) { arm(); return; } pop(); if (stack.length) arm(); } });
 addEventListener('keydown', e => { if (e.key === 'Escape' && stack.length) { const t = stack[stack.length - 1]; if (!t.leave || t.leave()) pop(); } });
-function pushEl(el, o) { const it = Object.assign({ el, from: document.activeElement }, o); stack.push(it); document.body.append(el); arm(); el.tabIndex = -1; el.focus({ preventScroll: true }); return it; }
-function pop(item) { const i = item ? stack.indexOf(item) : stack.length - 1; if (i < 0) return; stack.splice(i).reverse().forEach(x => { x.el.remove(); x.gone && x.gone(); }); const f = stack[stack.length] || null; }
+function over() { const b = document.body.classList; b.toggle('over', stack.length > 0); b.toggle('cropping', stack.some(x => x.el.classList.contains('crop'))); }
+function pushEl(el, o) { const it = Object.assign({ el, from: document.activeElement }, o); stack.push(it); document.body.append(el); over(); arm(); el.tabIndex = -1; el.focus({ preventScroll: true }); return it; }
+/* slides away, then is taken out. For the app it is gone at once */
+function leave(el) { if (calm() || document.visibilityState !== 'visible') return el.remove(); el.classList.add('bye'); el.inert = true; el.removeAttribute('role'); setTimeout(() => el.remove(), 190); }
+function pop(item) {
+  const i = item ? stack.indexOf(item) : stack.length - 1; if (i < 0) return; const off = stack.splice(i).reverse(); off.forEach((x, n) => { if (n === 0) leave(x.el); else x.el.remove(); x.gone && x.gone(); }); over();
+  const back = off[off.length - 1].from; if (back && back.isConnected && back !== document.body && !stack.some(x => x.el.contains(document.activeElement))) back.focus({ preventScroll: true });
+}
 function popAll() { while (stack.length) pop(); }
 function screen(title, draw, o) {
   o = o || {}; const body = h('div', { cls: 'scroll' }), t = h('h1', {}, title), acts = h('div', { style: { display: 'flex' } });
@@ -128,20 +149,28 @@ function screen(title, draw, o) {
   it.draw = () => { const y = body.scrollTop; body.replaceChildren(draw(it)); body.scrollTop = y; }; it.draw(); return it;
 }
 function sheet(title, kids, o) {
-  const box = h('div', { cls: 'sheet', role: 'dialog', 'aria-label': title }, h('div', { style: { display: 'flex', alignItems: 'center' } }, h('h2', { style: { flex: 1 } }, title), h('button', { cls: 'icon', 'aria-label': 'Close', onclick: () => pop(it) }, icon('close'))));
-  const el = h('div', { cls: 'shade', onclick: e => { if (e.target === el) pop(it); } }, box), it = pushEl(el, o); add(box, [typeof kids === 'function' ? kids(it) : kids]); return it;
+  const head = h('div', { cls: 'head' }, h('h2', {}, title), h('button', { cls: 'icon', 'aria-label': 'Close', onclick: () => pop(it) }, icon('close'))), box = h('div', { cls: 'sheet', role: 'dialog', 'aria-label': title }, head);
+  const el = h('div', { cls: 'shade', onclick: e => { if (e.target === el) pop(it); } }, box), it = pushEl(el, o); it.box = box; const kidsNow = typeof kids === 'function' ? kids(it) : kids; add(box, [kidsNow]);
+  it.draw = o && o.draw ? () => { const y = box.scrollTop; box.replaceChildren(head); add(box, [kids(it)]); box.scrollTop = y; } : undefined;
+  /* pull it down by its top edge to close it */
+  let y0 = null, d = 0, t0; head.addEventListener('pointerdown', e => { if (e.target.closest('button') || innerWidth >= 700) return; y0 = e.clientY; d = 0; t0 = Date.now(); head.setPointerCapture(e.pointerId); box.style.animation = 'none'; box.style.transition = 'none'; });
+  head.addEventListener('pointermove', e => { if (y0 == null) return; d = Math.max(0, e.clientY - y0); box.style.transform = `translateY(${d}px)`; });
+  const up = () => { if (y0 == null) return; y0 = null; if (d > 110 || d > 30 && d / (Date.now() - t0) > .6) { box.style.animation = ''; return pop(it); } box.style.transition = 'transform .2s'; box.style.transform = ''; }; head.addEventListener('pointerup', up); head.addEventListener('pointercancel', up);
+  return it;
 }
 function ask(title, text, yes, cls) { return new Promise(r => { let ok = false; sheet(title, it => [h('p', {}, text), h('div', { cls: 'btns fill' }, btn('Cancel', () => pop(it)), btn(yes, () => { ok = true; pop(it); }, cls || 'main'))], { gone: () => r(ok) }); }); }
-let toastT; function toast(msg, act, fn) { document.querySelectorAll('.toast').forEach(t => t.remove()); const t = h('div', { cls: 'toast', role: 'status' }, h('span', {}, msg), act && h('button', { onclick: () => { t.remove(); fn(); } }, act), h('button', { 'aria-label': 'Dismiss', onclick: () => t.remove() }, 'OK')); document.body.append(t); clearTimeout(toastT); toastT = setTimeout(() => t.remove(), act ? 12000 : 5000); }
-function working(b, fn) { return async e => { const el = b(); if (el.disabled) return; el.disabled = true; try { await fn(e); } catch (x) { if (x.code !== 'signin') toast(x instanceof ApiError ? x.message : 'Something went wrong. Please try again.'); if (!(x instanceof ApiError)) console.error(x); } finally { el.disabled = false; } }; }
+let toastT; function toast(msg, act, fn) { document.querySelectorAll('.toast').forEach(t => t.remove()); const t = h('div', { cls: 'toast', role: 'status' }, h('span', {}, msg), act && h('button', { onclick: () => { t.remove(); fn(); } }, act), h('button', { 'aria-label': 'Dismiss', onclick: () => leave(t) }, 'OK')); document.body.append(t); clearTimeout(toastT); toastT = setTimeout(() => leave(t), act ? 12000 : 5000); }
+let busyNow = 0; function busyBar(n) { busyNow += n; document.body.classList.toggle('busy', busyNow > 0); }
+/* a button that shows it is working, and cannot be tapped twice */
+function working(b, fn) { return async e => { const el = b(); if (el.disabled) return; el.disabled = true; busyBar(1); const t = setTimeout(() => { if (!stack.some(x => x.waits === el)) el.setAttribute('aria-busy', 'true'); }, 180); try { await fn(e); } catch (x) { if (x.code !== 'signin') toast(x instanceof ApiError ? x.message : 'Something went wrong. Please try again.'); if (!(x instanceof ApiError)) console.error(x); } finally { clearTimeout(t); el.removeAttribute('aria-busy'); el.disabled = false; busyBar(-1); } }; }
 function doBtn(label, fn, cls, ic) { const b = btn(label, working(() => b, fn), cls, ic); return b; }
 const waLink = (num, text) => 'https://wa.me/' + String(num || '').replace(/\D/g, '') + '?text=' + encodeURIComponent(text);
 function waNum(phone) { let d = String(phone || '').replace(/\D/g, '').replace(/^0+/, ''); return d.length === 10 ? S.data.settings.country + d : d; }
 function wa(label, num, text) { return h('a', { cls: 'btn wa', href: waLink(num, text), target: '_blank', rel: 'noopener noreferrer' }, label); }
 async function save(ops, note, msg) {
-  const r = await api('save', { ops, note }); await refresh();
+  const r = await api('save', { ops, note, fresh: true }); await take(r); if (!S.data) return r;
   if (r.asked) toast('Sent for approval. It shows after that branch or an Admin says yes.');
-  else toast(msg || 'Saved.', r.batch && 'Undo', async () => { try { await api('undo', { batch: r.batch }); await refresh(); toast('Undone.'); } catch (e) { toast(e.message); } });
+  else toast(msg || 'Saved.', r.batch && 'Undo', async () => { try { await take(await api('undo', { batch: r.batch, fresh: true })); toast('Undone.'); } catch (e) { toast(e.message); } });
   return r;
 }
 async function download(name, blob) {
