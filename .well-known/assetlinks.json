@@ -1,0 +1,1 @@
+[{ "relation": ["delegate_permission/common.handle_all_urls"], "target": { "namespace": "android_app", "package_name": "io.github.our_family_tree_app", "sha256_cert_fingerprints": ["D9:37:B7:F3:2C:6E:C2:3B:48:3C:F6:CA:01:6B:FA:21:36:BC:56:A8:50:E9:DF:B7:97:88:DB:C1:9E:78:AB:C2"] } }]

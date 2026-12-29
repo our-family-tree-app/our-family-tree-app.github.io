@@ -2,9 +2,34 @@
 const app = document.getElementById('app'); let mainEl, stripEl, navEl, lastCheck = 0;
 const TABS = [['tree', 'Tree', 'tree'], ['home', 'Home', 'home'], ['list', 'List', 'list'], ['time', 'Timeline', 'time'], ['more', 'More', 'more']];
 function setData(d) { S.data = d; S.ix = Core.index({ people: d.people, units: d.units, settings: d.settings }); document.title = d.settings.appName; }
+/* ---------- the notice that helps people install ---------- */
+const Install = (() => {
+  const UA = navigator.userAgent, ios = /iPhone|iPad/.test(UA) || (/Mac/.test(UA) && navigator.maxTouchPoints > 1), android = /Android/.test(UA);
+  const inside = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const mem = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+  let ready = null, late = false; const bars = new Set();
+  const can = () => !CFG.demo && !inside() && (ready || (ios || android) && late && !mem('installed'));
+  const want = () => can() && Date.now() > (+mem('installLater') || 0);
+  async function go() {
+    if (ready) { const q = ready; ready = null; q.prompt(); const a = await q.userChoice; if (a.outcome !== 'accepted') mem('installLater', Date.now() + 7 * 864e5); draw(); return; }
+    const steps = ios ? ['Open this page in Safari.', 'Tap the Share button (a square with an arrow).', 'Tap “Add to Home Screen”, then Add.', 'Open Family Tree from the home screen and sign in with your mobile number and PIN.'] : ['Open this page in Chrome.', 'Tap the three dots at the top right.', 'Tap “Add to Home screen” or “Install app”, then Install.'];
+    sheet('Install the app', [h('ol', { cls: 'steps' }, steps.map(x => h('li', {}, x))), android && CFG.apk && apkLink()]);
+  }
+  const apkLink = () => [h('a', { cls: 'btn', href: CFG.apk, download: 'FamilyTree.apk' }, 'Download the app file (APK)'), h('p', { cls: 'note' }, 'For Android only. Your phone may ask you to allow installing from this source.')];
+  function draw() { bars.forEach(b => { if (!b.isConnected && b.used) return bars.delete(b); b.used = b.isConnected; b.hidden = !want(); }); }
+  function bar() {
+    const b = h('div', { cls: 'install', hidden: !want() }, h('span', {}, 'Put Family Tree on your phone’s home screen'), btn('Install', go, 'small'), h('button', { type: 'button', cls: 'icon', 'aria-label': 'Not now', onclick: () => { mem('installLater', Date.now() + 7 * 864e5); draw(); } }, icon('close')));
+    bars.add(b); return b;
+  }
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); ready = e; draw(); });
+  addEventListener('appinstalled', () => { ready = null; mem('installed', '1'); draw(); toast('Installed. Open Family Tree from your home screen.'); });
+  setTimeout(() => { late = true; draw(); }, 3000);
+  return { bar, can, screen: () => ready ? sheet('Install the app', [h('p', {}, 'Family Tree gets its own icon on your home screen.'), btn('Install', () => { popAll(); go(); }, 'main'), android && CFG.apk && apkLink()]) : go() };
+})();
+
 function shell() {
   mainEl = h('main'); stripEl = h('div', { cls: 'strip', hidden: true, role: 'status' }); navEl = h('nav', { cls: 'tabs', 'aria-label': 'Main' });
-  app.className = 'in'; app.replaceChildren(h('header', { cls: 'top' }, h('h1', {}, S.data.settings.appName), h('button', { cls: 'icon', 'aria-label': 'Search', onclick: () => { const s = sheet('Find someone', picker(id => { pop(s); setTab('tree'); Tree.focusOn(id); })); s.el.querySelector('input').focus(); } }, icon('search'))), CFG.demo ? CFG.demoBar() : h('div', { hidden: true }), stripEl, navEl, mainEl);
+  app.className = 'in'; app.replaceChildren(h('header', { cls: 'top' }, h('h1', {}, S.data.settings.appName), h('button', { cls: 'icon', 'aria-label': 'Search', onclick: () => { const s = sheet('Find someone', picker(id => { pop(s); setTab('tree'); Tree.focusOn(id); })); s.el.querySelector('input').focus(); } }, icon('search'))), CFG.demo ? CFG.demoBar() : h('div', { hidden: true }), stripEl, Install.bar(), navEl, mainEl);
   if (!matchMedia('(min-width:900px)').matches) app.append(navEl); drawStrip(); setTab(S.tab);
 }
 function drawNav() { const n = S.data.pending.filter(p => !p.mine).length; navEl.replaceChildren(...TABS.map(t => h('button', { 'aria-current': S.tab === t[0] ? 'page' : null, onclick: () => { touchCheck(); if (t[0] === 'tree' && S.tab === 'tree') Tree.whole(); else setTab(t[0]); } }, icon(t[2]), t[1], t[0] === 'more' && n ? h('span', { cls: 'dot' }, String(n)) : null))); }
@@ -41,7 +66,7 @@ function gate(kids, msg) { popAll(); app.className = ''; const f = h('form', { o
 const val = id => document.getElementById(id).value;
 async function entered(r) { await DB.clear(); S.token = r.token; await DB.set('token', r.token); gate([h('p', {}, 'Opening the tree…'), h('div', { cls: 'spin' })]); try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { } await refresh(true); }
 function start(msg) {
-  gate([h('h1', {}, 'Family Tree'), h('p', {}, 'This is a private family app. Sign in with your mobile number and PIN.'), field('Mobile number', h('input', { id: 'mobile', type: 'tel', autocomplete: 'tel' })), pinInput('pin', '6-digit PIN'), CFG.demo && h('p', { cls: 'note' }, 'In this preview, use 9000000001 and PIN 246810, or pick a person at the top.'), doBtn('Sign in', async () => { await entered(await api('signin', { mobile: val('mobile'), pin: val('pin'), device: device() })); }, 'main'), h('p', { cls: 'note' }, 'New here, or forgot your PIN? Ask an Admin of your family for a link.')], msg);
+  gate([h('h1', {}, 'Family Tree'), h('p', {}, 'This is a private family app. Sign in with your mobile number and PIN.'), field('Mobile number', h('input', { id: 'mobile', type: 'tel', autocomplete: 'tel' })), pinInput('pin', '6-digit PIN'), CFG.demo && h('p', { cls: 'note' }, 'In this preview, use 9000000001 and PIN 246810, or pick a person at the top.'), doBtn('Sign in', async () => { await entered(await api('signin', { mobile: val('mobile'), pin: val('pin'), device: device() })); }, 'main'), h('p', { cls: 'note' }, 'New here, or forgot your PIN? Ask an Admin of your family for a link.')], msg); app.querySelector('.gate').before(Install.bar());
 }
 const device = () => /iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'Computer';
 /* The private code leaves the address bar at once, and is kept only in this tab until it is used. */
