@@ -103,12 +103,12 @@ function pill(id) { const n = S.ix.num[id]; return n ? h('span', { cls: 'pill', 
 function life(p) { const b = p.birth ? Core.dateText({ q: p.birth.q === 'about' ? 'about' : 'year', y: p.birth.y }) : '', d = p.death ? Core.dateText({ q: p.death.q === 'about' ? 'about' : 'year', y: p.death.y }) : ''; return p.deceased ? (b || d ? (b || '?') + ' to ' + (d || '?') : '') : b ? 'born ' + b : ''; }
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 function innerLabel() { const s = S.data.settings.innerLabel; if (s) return s; const m = S.ix.main; return m && m.kids.length ? cap(Core.rowWord(S.ix, m.kids.map(k => k.id))) : 'Brothers and sisters'; }
-function roleName(r) { return r === 'admin' ? 'Admin' : r === 'inner' ? ({ Brothers: 'Brother', Sisters: 'Sister', 'Brothers and sisters': 'Brother or sister' }[innerLabel()] || innerLabel()) : 'Family viewer'; }
-function tierName(t) { return t === 'F' ? 'Family' : t === 'B' ? innerLabel() + ' only' : 'Only me'; }
-const me = () => S.data.me, isAdmin = () => me().role === 'admin', isInner = () => me().role !== 'viewer';
+function roleName(r) { return r === 'admin' ? 'Admin' : r === 'inner' ? ({ Brothers: 'Brother', Sisters: 'Sister', 'Brothers and sisters': 'Brother or sister' }[innerLabel()] || innerLabel()) : r === 'guest' ? 'In-law' : 'Family viewer'; }
+function tierName(t) { return t === 'F' ? 'Family' : t === 'C' ? 'Close family' : t === 'G' ? 'Close family and grandparents' : t === 'B' ? innerLabel() + ' only' : 'Only me'; }
+const me = () => S.data.me, isAdmin = () => me().role === 'admin', isInner = () => me().role === 'admin' || me().role === 'inner';
 let branchCache; function myBranch() { if (!branchCache || branchCache.ix !== S.ix) branchCache = { ix: S.ix, s: Core.branchSet(S.ix, me().personId) }; return branchCache.s; }
 /* yes, ask or no: only to choose which buttons to show. The script decides again by itself. */
-function canEdit(id) { if (isAdmin()) return 'yes'; if (id === me().personId) return 'yes'; if (!isInner()) return 'no'; return myBranch()[id] ? 'yes' : 'ask'; }
+function canEdit(id) { if (isAdmin()) return 'yes'; if (id === me().personId) return 'yes'; if (!isInner() || P(id) && P(id).part) return 'no'; return myBranch()[id] ? 'yes' : 'ask'; }
 /* English unless this person chose another language for themselves */
 const lang = () => me().lang == null ? S.data.settings.lang || '' : me().lang;
 function rel(a, b) { return Core.relation(S.ix, a, b, lang(), S.data.settings.words); }

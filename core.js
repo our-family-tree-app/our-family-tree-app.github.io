@@ -111,6 +111,26 @@ var Core = (function () {
       });
     }
   }
+  /* everyone related by blood: up through all parents, then down through all their children. Step links do not count. */
+  function bloodSet(ix, start) {
+    var s = {}, up = [].concat(start).filter(function (x) { return ix.p[x]; }), done = {}, x, u, q;
+    while (up.length) {
+      x = up.pop(); s[x] = 1; if (done[x]) continue; done[x] = 1; u = ix.birth[x];
+      if (u) { u.kids.forEach(function (k) { if (k.type !== 'step') s[k.id] = 1; }); [u.a, u.b].forEach(function (y) { if (y) up.push(y); }); }
+    }
+    q = Object.keys(s);
+    while (q.length) { x = q.pop(); kidsOf(ix, x).forEach(function (k) { if (k.type !== 'step' && !s[k.id]) { s[k.id] = 1; q.push(k.id); } }); }
+    return s;
+  }
+  /* 1 = the person, husband or wife, parents, brothers and sisters, children. 2 = also grandparents and grandchildren. */
+  function nearSet(ix, id) {
+    var s = {}; if (!ix.p[id]) return s;
+    function put(l, n) { l.forEach(function (x) { if (!s[x]) s[x] = n; }); }
+    var ps = parentsOf(ix, id), ks = kidsOf(ix, id).map(function (k) { return k.id; });
+    put([id].concat(spousesOf(ix, id), ps, siblingsOf(ix, id), ks), 1); ps.forEach(function (p) { put(kidsOf(ix, p).map(function (k) { return k.id; }), 1); });
+    ps.forEach(function (p) { put(parentsOf(ix, p), 2); }); ks.forEach(function (k) { put(kidsOf(ix, k).map(function (x) { return x.id; }), 2); });
+    return s;
+  }
   function branchSet(ix, id) { /* person, spouses, descendants and their spouses */
     var s = {}, q = [id]; if (!ix.p[id]) return s; s[id] = 1;
     while (q.length) {
@@ -431,6 +451,6 @@ var Core = (function () {
     return '\uFEFF' + L.join('\r\n') + '\r\n';
   }
 
-  return { MON: MON, LANGS: LANGS, WORDS: WORDS, cleanDate: cleanDate, dateText: dateText, range: range, surelyBefore: surelyBefore, today: today, isMinor: isMinor, index: index, home: home, unitsOf: unitsOf, partner: partner, kidsOf: kidsOf, spousesOf: spousesOf, parentsOf: parentsOf, siblingsOf: siblingsOf, branchSet: branchSet, path: path, relation: relation, alsoBlood: alsoBlood, sentence: sentence, rowWord: rowWord, orderProblem: orderProblem, sortByDates: sortByDates, warnings: warnings, duplicates: duplicates, upcoming: upcoming, timeline: timeline, gedcom: gedcom, norm: norm };
+  return { MON: MON, LANGS: LANGS, WORDS: WORDS, cleanDate: cleanDate, dateText: dateText, range: range, surelyBefore: surelyBefore, today: today, isMinor: isMinor, index: index, home: home, unitsOf: unitsOf, partner: partner, kidsOf: kidsOf, spousesOf: spousesOf, parentsOf: parentsOf, siblingsOf: siblingsOf, bloodSet: bloodSet, nearSet: nearSet, branchSet: branchSet, path: path, relation: relation, alsoBlood: alsoBlood, sentence: sentence, rowWord: rowWord, orderProblem: orderProblem, sortByDates: sortByDates, warnings: warnings, duplicates: duplicates, upcoming: upcoming, timeline: timeline, gedcom: gedcom, norm: norm };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
