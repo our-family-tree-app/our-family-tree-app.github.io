@@ -128,20 +128,20 @@ const Tree = (() => {
     lines.replaceChildren(...Object.keys(groups).sort().map(k => { const [a, c] = k.split('|'), p = svg('path', { d: groups[k].join(''), class: (a[0] === '2' ? 'lit' : a[0] === '1' ? 'br' : '') + (a[1] ? ' dash' : '') }); if (c) p.style.stroke = c; return p; }));
     if (!keep) auto(); else apply();
   }
-  function fitZoom() { const W = view.clientWidth, H = view.clientHeight; return [Math.min(1.5, W / (pos.w + 6)), Math.min(1.5, (H - 78) / (pos.h + 16))]; }
+  function fitZoom() { const W = view.clientWidth, H = view.clientHeight - lid(); return [Math.min(1.5, W / (pos.w + 6)), Math.min(1.5, (H - 78) / (pos.h + 16))]; }
   function auto() { /* wide enough to see the row, near enough to read */
-    const W = view.clientWidth, H = view.clientHeight, [fw, fh] = fitZoom(); z = Math.min(fw, Math.max(fh, Math.min(fw, 1))); tx = (W - pos.w * z) / 2;
+    const W = view.clientWidth, pad = lid(), H = view.clientHeight - pad, [fw, fh] = fitZoom(); z = Math.min(fw, Math.max(fh, Math.min(fw, 1))); tx = (W - pos.w * z) / 2;
     /* with someone in focus, show from their parents down to their children */
     const f = S.focus && pos.map[S.focus]; if (f) {
       const near = [S.focus, ...Core.parentsOf(S.ix, S.focus), ...Core.siblingsOf(S.ix, S.focus), ...Core.kidsOf(S.ix, S.focus).map(k => k.id)].map(i => pos.map[i]).filter(Boolean), a = Math.min(...near.map(i => i.y - i.r - 10)), b = Math.max(...near.map(i => i.y + i.r + (i.row ? 60 : 44)));
       const x0 = Math.min(...near.map(i => i.x - i.w / 2)), x1 = Math.max(...near.map(i => i.x + i.w / 2)), low = W < 600 ? .74 : .85; z = Math.max(low, Math.min(1.4, W / (x1 - x0 + 6), Math.max((H - 74) / (b - a), low)));
-      tx = pos.w * z <= W ? (W - pos.w * z) / 2 : W / 2 - ((x1 - x0) * z <= W ? (x0 + x1) / 2 : f.x) * z; ty = (b - a) * z <= H - 66 ? Math.max((H - 66 - (b - a) * z) / 2, 4) - a * z : Math.min(4 - a * z, H * .5 - f.y * z); apply(); return;
+      tx = pos.w * z <= W ? (W - pos.w * z) / 2 : W / 2 - ((x1 - x0) * z <= W ? (x0 + x1) / 2 : f.x) * z; ty = (b - a) * z <= H - 66 ? Math.max((H - 66 - (b - a) * z) / 2, 4) - a * z : Math.min(4 - a * z, H * .5 - f.y * z); ty += pad; apply(); return;
     }
     ty = Math.max(10, (H - 70 - pos.h * z) / 2);
     if (pos.h * z > H - 70) { ty = 8; const o = [...S.open].map(i => pos.map[i]).filter(Boolean); if (o.length) ty = Math.min(8, Math.max(H - 70 - pos.h * z, H * .42 - Math.max(...o.map(i => i.y)) * z)); }
-    apply();
+    ty += pad; apply();
   }
-  function fit() { const [a, b] = fitZoom(), W = view.clientWidth, H = view.clientHeight; z = Math.min(a, b); tx = (W - pos.w * z) / 2; ty = Math.max(6, (H - 64 - pos.h * z) / 2); apply(); }
+  function fit() { hidePanel(); const [a, b] = fitZoom(), W = view.clientWidth, H = view.clientHeight; z = Math.min(a, b); tx = (W - pos.w * z) / 2; ty = Math.max(6, (H - 64 - pos.h * z) / 2); apply(); }
   let raf; function apply() { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { world.style.transform = `translate(${tx}px,${ty}px) scale(${z})`; world.style.setProperty('--fs', Math.min(1.32, Math.max(1, 1 / z)).toFixed(2)); world.classList.toggle('z0', z < .58); world.classList.toggle('z2', z > 1.55); }); }
   function clamp() { const W = view.clientWidth, H = view.clientHeight, m = 90; tx = Math.min(W - m, Math.max(m - pos.w * z, tx)); ty = Math.min(H - m, Math.max(m - pos.h * z, ty)); }
   function zoomAt(k, x, y) { const n = Math.min(4, Math.max(Math.min(.12, z), z * k)); tx = x - (x - tx) * n / z; ty = y - (y - ty) * n / z; z = n; clamp(); apply(); }
@@ -150,10 +150,10 @@ const Tree = (() => {
     const pts = new Map(); let moved = 0, last;
     const mid = () => { const a = [...pts.values()]; return a.length > 1 ? { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2, d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) } : { x: a[0].x, y: a[0].y, d: 0 }; };
     const at = e => { const b = view.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
-    view.addEventListener('pointerdown', e => { if (e.target.closest('.tools')) return; if (!pts.size) moved = 0; pts.set(e.pointerId, at(e)); last = mid(); });
-    addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; if (e.pointerType === 'mouse' && !e.buttons) { pts.clear(); return; } pts.set(e.pointerId, at(e)); const m = mid(); moved += Math.abs(m.x - last.x) + Math.abs(m.y - last.y) + Math.abs(m.d - last.d); if (moved > 8) { tx += m.x - last.x; ty += m.y - last.y; if (m.d && last.d) zoomAt(m.d / last.d, m.x, m.y); else { clamp(); apply(); } } last = m; });
+    view.addEventListener('pointerdown', e => { if (e.target.closest('.tools,.panel')) return; if (!pts.size) moved = 0; pts.set(e.pointerId, at(e)); last = mid(); });
+    addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; if (e.pointerType === 'mouse' && !e.buttons) { pts.clear(); return; } pts.set(e.pointerId, at(e)); const m = mid(); moved += Math.abs(m.x - last.x) + Math.abs(m.y - last.y) + Math.abs(m.d - last.d); if (moved > 8) { hidePanel(); tx += m.x - last.x; ty += m.y - last.y; if (m.d && last.d) zoomAt(m.d / last.d, m.x, m.y); else { clamp(); apply(); } } last = m; });
     const up = e => { if (pts.delete(e.pointerId) && pts.size) last = mid(); }; addEventListener('pointerup', up); addEventListener('pointercancel', up);
-    view.addEventListener('wheel', e => { e.preventDefault(); const p = at(e); zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0016)), p.x, p.y); }, { passive: false });
+    view.addEventListener('wheel', e => { e.preventDefault(); hidePanel(); const p = at(e); zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0016)), p.x, p.y); }, { passive: false });
     view.addEventListener('click', e => {
       if (moved > 8) { moved = 0; e.stopPropagation(); return; } const b = e.target.closest('button'); if (!b) return; touchCheck();
       if (b.dataset.id) focusOn(b.dataset.id); else if (b.dataset.chip) toggle(b.dataset.chip); else if (b.dataset.sib) focusOn(b.dataset.sib, true); else if (b.dataset.ghost) addParents();
@@ -171,21 +171,25 @@ const Tree = (() => {
   }
   function whole() { S.focus = null; S.root = null; S.open = new Set(); panel(); draw(); }
   function all() { const any = S.open.size; S.focus = null; S.open = new Set(any ? [] : Object.keys(S.ix.p).filter(i => Core.kidsOf(S.ix, i).length)); panel(); draw(true); fit(); if (z < .3) { z = .3; const t = pos.map[pos.unit.a || pos.unit.b] || pos.items[0]; tx = view.clientWidth / 2 - t.x * z; ty = 20 - Math.min(0, t.y * z - 60); apply(); } }
-  let panelEl;
+  /* a small bar over the tree. It goes away by itself, when the tree is moved, or with the cross */
+  let panelEl, panelT;
+  function hidePanel() { clearTimeout(panelT); if (panelEl && !panelEl.hidden) panelEl.classList.add('gone'); }
+  function waitPanel() { clearTimeout(panelT); panelT = setTimeout(() => panelEl.matches(':hover,:focus-within') ? waitPanel() : hidePanel(), 9000); }
+  const lid = () => panelEl && !panelEl.hidden && !panelEl.classList.contains('gone') ? panelEl.offsetHeight + 12 : 0;
   function panel() {
     if (!panelEl) return; const f = S.focus && P(S.focus); if (!f) S.focus = null; const u = plan(S.focus).unit, other = u && S.ix.main && u.id !== S.ix.main.id;
-    panelEl.replaceChildren(...(f ? [h('p', { 'aria-live': 'polite' }, Core.sentence(S.ix, S.focus)), h('div', { cls: 'btns' }, btn('Full page', () => openPerson(S.focus), 'main'), btn('How are we related?', () => relatedScreen(me().personId && me().personId !== S.focus ? me().personId : null, S.focus)), btn('Whole family', whole))]
-      : other ? [h('div', { cls: 'btns' }, btn('Back to the main family', whole))] : []));
-    panelEl.hidden = !panelEl.childNodes.length; allBtn.lastChild.textContent = S.open.size ? 'Close all' : 'Open all'; addBtn.hidden = !f || canEdit(S.focus) === 'no';
+    panelEl.replaceChildren(...(f ? [h('p', { 'aria-live': 'polite' }, h('b', {}, shown(f)), h('span', {}, Core.sentence(S.ix, S.focus))), btn('Full page', () => openPerson(S.focus), 'main small'), h('button', { type: 'button', cls: 'btn small', 'aria-label': 'How are we related?', onclick: () => relatedScreen(me().personId && me().personId !== S.focus ? me().personId : null, S.focus) }, 'Related?'), h('button', { type: 'button', cls: 'icon', 'aria-label': 'Hide this bar', onclick: hidePanel }, icon('close'))] : []));
+    const now = S.focus || ''; if (panelEl._for !== now) { panelEl._for = now; panelEl.classList.remove('gone'); if (f) waitPanel(); else clearTimeout(panelT); }
+    panelEl.hidden = !f; view.classList.toggle('foc', !!(f || other)); allBtn.lastChild.textContent = f || other ? 'Whole family' : S.open.size ? 'Close all' : 'Open all'; addBtn.hidden = !f || canEdit(S.focus) === 'no';
     const pr = u && Core.orderProblem(S.ix, u); warnEl.replaceChildren(); warnEl.hidden = true;
     if (pr && isInner() && S.keepOrder !== u.id + pr.first + pr.second) { warnEl.hidden = false; warnEl.append(h('span', {}, `The birth dates say ${P(pr.second).name} is elder than ${P(pr.first).name}, but the order says otherwise.`), btn('Decide', () => orderChoice(u, pr), 'small')); }
   }
   let allBtn, addBtn, warnEl;
   function mount(main) {
     nodesEl.clear(); extra = []; lines = svg('svg', { width: 1, height: 1 }); world = h('div', { cls: 'world' }); world.append(lines); panelEl = h('div', { cls: 'panel' }); warnEl = h('div', { cls: 'strip' });
-    allBtn = h('button', { onclick: all }, h('span', {}, 'Open all')); addBtn = h('button', { onclick: () => addRelative(S.focus) }, icon('plus'), 'Add');
-    view = h('div', { cls: 'view' }, world, h('div', { cls: 'tools left' }, addBtn), h('div', { cls: 'tools' }, allBtn, h('button', { 'aria-label': 'Zoom out', onclick: () => zoomAt(.75, view.clientWidth / 2, view.clientHeight / 2) }, icon('minus')), h('button', { 'aria-label': 'Zoom in', onclick: () => zoomAt(1.34, view.clientWidth / 2, view.clientHeight / 2) }, icon('plus')), h('button', { onclick: fit }, 'Fit')));
-    main.append(warnEl, panelEl, view); gestures(); panel(); draw(); new ResizeObserver(() => { const k = view.clientWidth + 'x' + view.clientHeight; if (k !== sizeKey) { sizeKey = k; draw(); } }).observe(view);
+    allBtn = h('button', { onclick: () => view.classList.contains('foc') ? whole() : all() }, h('span', {}, 'Open all')); addBtn = h('button', { onclick: () => addRelative(S.focus) }, icon('plus'), 'Add');
+    view = h('div', { cls: 'view' }, world, panelEl, h('div', { cls: 'tools left' }, addBtn), h('div', { cls: 'tools' }, allBtn, h('button', { cls: 'zm', 'aria-label': 'Zoom out', onclick: () => zoomAt(.75, view.clientWidth / 2, view.clientHeight / 2) }, icon('minus')), h('button', { cls: 'zm', 'aria-label': 'Zoom in', onclick: () => zoomAt(1.34, view.clientWidth / 2, view.clientHeight / 2) }, icon('plus')), h('button', { onclick: fit }, 'Fit')));
+    main.append(warnEl, view); gestures(); panel(); draw(); new ResizeObserver(() => { const k = view.clientWidth + 'x' + view.clientHeight; if (k !== sizeKey) { sizeKey = k; draw(); } }).observe(view);
   }
   return { mount, draw: () => { if (S.focus && !P(S.focus)) S.focus = null; panel(); draw(true); }, focusOn, whole, state: () => ({ z, tx, ty, pos }) };
 })();

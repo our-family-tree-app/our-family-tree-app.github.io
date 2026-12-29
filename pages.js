@@ -66,7 +66,7 @@ function openPerson(id) {
   function draw(self) {
     const p = P(id); if (!p) { setTimeout(() => pop(self)); return h('p', {}, 'This page was removed.'); }
     const ix = S.ix, sibs = Core.siblingsOf(ix, id), k = sibs.indexOf(id), prev = sibs[k - 1], next = sibs[k + 1], ed = canEdit(id), w = h('div', { cls: 'wrap' });
-    const hero = h('div', { cls: 'hero' + (p.deceased ? ' late' : ''), style: { '--c': color(id) || 'var(--brand)' } }, h('button', { style: { border: 0, background: 'none', padding: 0, borderRadius: '50%' }, 'aria-label': p.photo ? 'Open photo' : 'Photo', disabled: !p.photo && ed === 'no', onclick: () => p.photo ? viewPhotos([p.photo], 0, id) : addPhotos(id, true) }, face(id)),
+    const hero = h('div', { cls: 'hero' + (p.deceased ? ' late' : ''), style: { '--c': color(id) || 'var(--brand)' } }, h('div', { cls: 'pic' }, h('button', { style: { border: 0, background: 'none', padding: 0, borderRadius: '50%' }, 'aria-label': p.photo ? 'Open photo' : 'Photo', disabled: !p.photo && ed === 'no', onclick: () => p.photo ? viewPhotos([p.photo], 0, id) : mainPhoto(id) }, face(id)), ed !== 'no' && h('button', { cls: 'cam', type: 'button', 'aria-label': p.photo ? 'Change photo' : 'Add photo', onclick: () => mainPhoto(id) }, icon('camera'))),
       S.ix.num[id] && h('span', { cls: 'pill' }, 'Number ' + S.ix.num[id]), h('h2', {}, shown(p)), p.native && h('p', { dir: 'auto', style: { fontSize: '22px' } }, p.native), p.nick && h('p', {}, '“' + p.nick + '”'), life(p) && h('p', {}, cap(life(p))), h('p', {}, Core.sentence(ix, id)));
     w.append(hero);
     if (sibs.length > 1) w.append(h('div', { cls: 'btns fill' }, prev ? btn(P(prev).name, () => go(prev), 'small', 'back') : h('span'), next ? h('button', { cls: 'btn small', onclick: () => go(next) }, P(next).name, icon('next')) : h('span')));
@@ -119,7 +119,38 @@ async function shrink(file) {
   const k = Math.min(1, 1600 / Math.max(b.width, b.height)), w = Math.max(1, Math.round(b.width * k)), hh = Math.max(1, Math.round(b.height * k)), s = Math.min(b.width, b.height);
   const o = { full: make(w, hh, 0, 0, b.width, b.height, .84), thumb: make(240, 240, (b.width - s) / 2, Math.max(0, (b.height - s) * .35), s, s, .8), w, h: hh }; b.close && b.close(); return o; /* drawing again leaves out location and camera data */
 }
+/* move, zoom, turn and cut a picture. round: for the main photo. Gives a new picture file, the same file when kept whole, or null */
+async function cropPhoto(file, round) {
+  let pic; { let b; try { b = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { throw new ApiError({ msg: `“${file.name}” is not a photo this phone can open.` }); }
+    const k = Math.min(1, 2400 / Math.max(b.width, b.height)); pic = h('canvas', { width: Math.max(1, Math.round(b.width * k)), height: Math.max(1, Math.round(b.height * k)) }); const g = pic.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, pic.width, pic.height); g.drawImage(b, 0, 0, pic.width, pic.height); b.close && b.close(); }
+  return new Promise(done => {
+    let out = null, z = 1, min = 1, x = 0, y = 0, F = { x: 0, y: 0, w: 1, h: 1 }, shape = round ? 1 : 0; const pts = new Map(); let last;
+    const stage = h('div', { cls: 'stage', tabindex: 0, role: 'application', 'aria-label': 'Move the photo with your finger or the arrow keys' }), frame = h('div', { cls: 'frame' + (round ? ' round' : '') }), size = h('input', { type: 'range', min: 0, max: 100, value: 0, 'aria-label': 'Zoom' });
+    const paint = () => { z = Math.min(min * 6, Math.max(min, z)); x = Math.min(F.x, Math.max(F.x + F.w - pic.width * z, x)); y = Math.min(F.y, Math.max(F.y + F.h - pic.height * z, y)); pic.style.transform = `translate(${x}px,${y}px) scale(${z})`; size.value = Math.log(z / min) / Math.log(6) * 100; };
+    const lay = () => { const W = stage.clientWidth, H = stage.clientHeight; if (!W || !H) return; const r = shape || pic.width / pic.height, w = Math.min(W - 32, (H - 32) * r); F = { w, h: w / r, x: (W - w) / 2, y: (H - w / r) / 2 }; Object.assign(frame.style, { left: F.x - 2 + 'px', top: F.y - 2 + 'px', width: F.w + 4 + 'px', height: F.h + 4 + 'px' }); min = Math.max(F.w / pic.width, F.h / pic.height); z = min; x = F.x + (F.w - pic.width * z) / 2; y = F.y + (F.h - pic.height * z) * (round ? .35 : .5); paint(); };
+    const zoom = (n, cx, cy) => { n = Math.min(min * 6, Math.max(min, n)); x = cx - (cx - x) * n / z; y = cy - (cy - y) * n / z; z = n; paint(); }, at = e => { const b = stage.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
+    const mid = () => { const a = [...pts.values()]; return a.length > 1 ? { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2, d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) } : { x: a[0].x, y: a[0].y, d: 0 }; };
+    stage.addEventListener('pointerdown', e => { stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, at(e)); last = mid(); });
+    stage.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, at(e)); const m = mid(); x += m.x - last.x; y += m.y - last.y; if (m.d && last.d) zoom(z * m.d / last.d, m.x, m.y); else paint(); last = m; });
+    const up = e => { if (pts.delete(e.pointerId) && pts.size) last = mid(); }; stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+    stage.addEventListener('wheel', e => { e.preventDefault(); const p = at(e); zoom(z * Math.exp(-e.deltaY * .0016), p.x, p.y); }, { passive: false });
+    stage.addEventListener('keydown', e => { const m = { ArrowLeft: [12, 0], ArrowRight: [-12, 0], ArrowUp: [0, 12], ArrowDown: [0, -12] }[e.key]; if (m) { e.preventDefault(); x += m[0]; y += m[1]; paint(); } });
+    size.addEventListener('input', () => zoom(min * Math.pow(6, size.value / 100), F.x + F.w / 2, F.y + F.h / 2));
+    const turn = () => { const c = h('canvas', { width: pic.height, height: pic.width }), g = c.getContext('2d'); g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(pic, 0, 0); pic.replaceWith(c); pic = c; lay(); };
+    const use = doBtn('Use photo', async () => { const k = Math.min(1, 1600 / (Math.max(F.w, F.h) / z)), c = h('canvas', { width: Math.max(1, Math.round(F.w / z * k)), height: Math.max(1, Math.round(F.h / z * k)) }), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(pic, (F.x - x) / z, (F.y - y) / z, F.w / z, F.h / z, 0, 0, c.width, c.height); const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .92)); if (!b) throw new ApiError({ msg: 'This photo could not be cropped.' }); out = new File([b], file.name || 'photo.jpg', { type: 'image/jpeg' }); pop(it); }, 'main');
+    const shapes = !round && seg([['0', 'As it is'], ['1', 'Square'], ['1.333', 'Wide'], ['0.75', 'Tall']], '0', v => { shape = +v; lay(); });
+    const el = h('section', { cls: 'screen crop', role: 'dialog', 'aria-label': 'Crop photo' }, stage, h('footer', {}, shapes, h('label', {}, 'Zoom', size, btn('Turn', turn, 'small')), h('div', { cls: 'btns fill' }, btn('Cancel', () => pop(it)), use)));
+    stage.append(pic, frame); const ro = new ResizeObserver(lay), it = pushEl(el, { gone: () => { ro.disconnect(); done(out); } }); ro.observe(stage);
+  });
+}
+/* the main photo: choose, crop, done */
+function mainPhoto(id) {
+  const inp = h('input', { type: 'file', accept: 'image/*', hidden: true }); document.body.append(inp);
+  inp.addEventListener('change', async () => { const f = inp.files[0]; inp.remove(); if (!f) return; try { const c = await cropPhoto(f, true); if (!c) return; const o = await shrink(c); Object.assign(o, { id: uid(), at: Date.now(), kind: 'photo', set: { caption: '', year: '', people: [id], vis: tierOf(P(id), 'photo') }, profileOf: id }); await DB.qput(o); toast('Adding it now.'); runQueue(); } catch (e) { toast(e instanceof ApiError ? e.message : 'This photo could not be added.'); } });
+  inp.addEventListener('cancel', () => inp.remove()); inp.click();
+}
 function addPhotos(id, profile, doc) {
+  if (profile) return mainPhoto(id);
   const inp = h('input', { type: 'file', accept: doc ? 'image/*,application/pdf' : 'image/*', multiple: !profile, hidden: true }), sel = [id], prev = h('div', { cls: 'photos' }), t = h('input', { maxlength: 120 }), c = h('textarea', { dir: 'auto', maxlength: 500, style: { minHeight: '80px' } }), y = h('input', { inputmode: 'numeric', maxlength: 4 }), p = P(id), v = visSelect(doc ? 'B' : tierOf(p, 'photo')); let files = [];
   const main = h('input', { type: 'checkbox', checked: !!profile || !p.photo && !doc }), go = doBtn('Add', async () => {
     if (!files.length) return inp.click(); let n = 0;
@@ -129,8 +160,11 @@ function addPhotos(id, profile, doc) {
     }
     pop(s); toast(n === 1 ? 'Adding it now.' : `Adding ${n} photos now.`); runQueue();
   }, 'main'); go.textContent = 'Choose from phone';
-  inp.addEventListener('change', () => { files = [...inp.files].slice(0, 40); prev.replaceChildren(...files.slice(0, 12).map(f => h('button', { type: 'button', onclick: () => inp.click() }, f.type === 'application/pdf' ? f.name : h('img', { src: URL.createObjectURL(f), alt: '' })))); go.textContent = files.length ? (doc ? 'Add' : files.length === 1 ? 'Add this photo' : `Add ${files.length} photos`) : 'Choose from phone'; });
-  const s = sheet(doc ? 'Add documents' : profile ? 'Main photo' : 'Add photos', [prev, inp, !profile && [doc && field('Title', t), field('Caption', c), h('div', { cls: 'two' }, field('Year', y), field('Who can see', v)), h('div', { cls: 'field' }, h('span', {}, 'People in it'), peopleTags(sel)), !doc && h('label', { cls: 'check' }, main, 'Use the first one as the main photo')], doc && h('p', { cls: 'note' }, 'Please don’t add Aadhaar, PAN, passport or bank papers.'), go]);
+  inp.addEventListener('change', () => { files = [...inp.files].slice(0, 40); paint(); go.textContent = files.length ? (doc ? 'Add' : files.length === 1 ? 'Add this photo' : `Add ${files.length} photos`) : 'Choose from phone'; });
+  function paint() { prev.replaceChildren(...files.slice(0, 12).map((f, i) => f.type === 'application/pdf' ? h('button', { type: 'button', onclick: () => inp.click() }, f.name) : h('button', { type: 'button', 'aria-label': 'Crop photo ' + (i + 1), onclick: async () => { try { const c = await cropPhoto(files[i]); if (c) { files[i] = c; paint(); } } catch (e) { toast(e instanceof ApiError ? e.message : 'This photo could not be cropped.'); } } }, h('img', { src: URL.createObjectURL(f), alt: '' })))); hint.hidden = !files.some(f => f.type !== 'application/pdf'); }
+  const hint = h('p', { cls: 'note', hidden: true }, 'Tap a photo to crop or turn it.');
+  const s = sheet(doc ? 'Add documents' : 'Add photos', [prev, hint, inp, !profile && [doc && field('Title', t), field('Caption', c), h('div', { cls: 'two' }, field('Year', y), field('Who can see', v)), h('div', { cls: 'field' }, h('span', {}, 'People in it'), peopleTags(sel)), !doc && h('label', { cls: 'check' }, main, 'Use the first one as the main photo')], doc && h('p', { cls: 'note' }, 'Please don’t add Aadhaar, PAN, passport or bank papers.'), go]);
+  inp.click();
 }
 let running = false;
 async function runQueue() {
