@@ -212,7 +212,7 @@ function askToSee(id) {
 }
 /* what waits for an answer, and news about sharing. Shown on Home */
 function notices() {
-  const l = [], day = 864e5; if (S.as) return l;
+  const l = [], day = 864e5; if (S.as) return l; l.push(...failedNotices());
   (S.data.waiting || []).forEach(w => l.push(h('article', { cls: 'notice' }, h('b', {}, w.who + ' wants to use a new phone'), h('p', { cls: 'note' }, 'Allow it only if they told you so themselves.'), h('div', { cls: 'btns fill' }, doBtn('Refuse', () => answerPhone(w, false), 'small'), doBtn('Allow', () => answerPhone(w, true), 'main small')))));
   const p = S.data.pending.filter(x => !x.mine).length; if (p) l.push(h('button', { cls: 'warn', style: { border: 0, textAlign: 'start' }, onclick: approvals }, h('b', {}, `${p} change${p > 1 ? 's' : ''} waiting for your answer`)));
   (S.data.asks || []).filter(a => !a.mine && P(a.rid)).forEach(a => { const self = a.rid === me().personId, what = (DETAIL[a.f] || '').toLowerCase(); l.push(h('article', { cls: 'notice' }, h('div', { cls: 'seen' }, a.by && P(a.by) ? face(a.by, 23) : null, h('span', { cls: 't' }, h('b', {}, a.who), ` asks to see ${self ? 'your' : P(a.rid).name + '’s'} ${what}.`)), h('div', { cls: 'btns fill' }, doBtn('No', async () => { await take(await api('see.answer', { id: a.id, yes: false, fresh: true })); toast('Kept private. They are not told.'); }, 'small'), doBtn('Show it to them', async () => { await take(await api('see.answer', { id: a.id, yes: true, fresh: true })); toast('Only ' + a.who + ' was added.'); }, 'main small')))); });
@@ -249,7 +249,7 @@ const Outside = (() => {
   }
   function show(code, v) {
     const ask1 = a => api('share.file', Object.assign({ code, key: key() }, a)), url = f => URL.createObjectURL(toBlob(f)); let big;
-    const item = async () => { if (v.kind === 'photo') return h('img', { cls: 'shot', src: url(await ask1({})), alt: v.item.caption || '' }); const poster = await ask1({ size: 'thumb' }).then(url).catch(() => ''); return Video.player({ size: v.item.size, mime: v.item.mime, poster, piece: from => ask1({ from }) }); };
+    const item = async () => { if (v.kind === 'photo') return h('img', { cls: 'shot', src: url(await ask1({})), alt: v.item.title || v.item.caption || '' }); const poster = await ask1({ size: 'thumb' }).then(url).catch(() => ''); return Video.player({ size: v.item.size, mime: v.item.mime, poster, piece: from => ask1({ from }) }); };
     const el = h('div', { style: { height: '100%' } }, water(v.to), page(v, { pic: () => ask1({ size: 'thumb' }).then(url).catch(() => null), item })); app.replaceChildren(el); if (v.photo) { const f = el.querySelector('.cover .face'); f.style.cursor = 'zoom-in'; f.addEventListener('click', async () => { try { big = big || url(await ask1({})); const z = pushEl(h('section', { cls: 'screen viewer', role: 'dialog', 'aria-label': 'Photo', onclick: () => pop(z) }, h('div', { cls: 'pic' }, h('img', { src: big, alt: v.person.name })), water(v.to))); } catch (e) { toast(e.message); } }); }
     if (S.token0) el.querySelector('.wrap').append(btn('Open my family app', () => { try { sessionStorage.removeItem('shared'); } catch (e) { } location.reload(); }));
   }
