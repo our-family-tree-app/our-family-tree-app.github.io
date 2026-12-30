@@ -356,18 +356,19 @@ var Core = (function () {
     var m = 0, f = 0; ids.forEach(function (i) { var g = ix.p[i].gender; if (g === 'm') m++; else if (g === 'f') f++; });
     return m === ids.length ? 'brothers' : f === ids.length ? 'sisters' : m + f === ids.length ? 'brothers and sisters' : 'siblings';
   }
-  function sentence(ix, id) {
+  /* known(u): false when this reader gets only some of the children of u, so that nothing is counted wrongly */
+  function sentence(ix, id, known) {
     var p = ix.p[id]; if (!p) return '';
-    var g = p.gender, pick = function (a, b, c) { return g === 'm' ? a : g === 'f' ? b : c; }, parts = [], u = home(ix, id), nm = function (x) { return ix.p[x].name; };
+    var g = p.gender, pick = function (a, b, c) { return g === 'm' ? a : g === 'f' ? b : c; }, parts = [], u = home(ix, id), nm = function (x) { return ix.p[x].name; }, all = function (x) { return !known || known(x); };
     if (u) {
-      var ids = u.kids.map(function (k) { return k.id; }), type = u.kids[ids.indexOf(id)].type, ps = [u.a, u.b].filter(Boolean).map(nm);
-      if (ids.length > 1) parts.push('the ' + ord(ids.indexOf(id) + 1) + ' of ' + num(ids.length) + ' ' + ({ brothers: 'brothers', sisters: 'sisters' }[rowWord(ix, ids)] || 'children'));
-      if (ps.length) parts.push((ids.length > 1 ? '' : 'the ') + (type === 'adopted' ? 'adopted ' : type === 'step' ? 'step-' : '') + pick('son', 'daughter', 'child') + ' of ' + ps.join(' and '));
+      var ids = u.kids.map(function (k) { return k.id; }), type = u.kids[ids.indexOf(id)].type, ps = [u.a, u.b].filter(Boolean).map(nm), row = ids.length > 1 && all(u);
+      if (row) parts.push('the ' + ord(ids.indexOf(id) + 1) + ' of ' + num(ids.length) + ' ' + ({ brothers: 'brothers', sisters: 'sisters' }[rowWord(ix, ids)] || 'children'));
+      if (ps.length) parts.push((row ? '' : 'the ') + (type === 'adopted' ? 'adopted ' : type === 'step' ? 'step-' : '') + pick('son', 'daughter', 'child') + ' of ' + ps.join(' and '));
     }
     var sp = [], ex = [];
     unitsOf(ix, id).forEach(function (x) { var s = partner(x, id); if (s) (x.src.status === 'divorced' ? ex : sp).push(nm(s)); });
     if (!u && sp.length) parts.push('the ' + pick('husband', 'wife', 'spouse') + ' of ' + and(sp));
-    var k = kidsOf(ix, id); if (k.length) parts.push(pick('father', 'mother', 'parent') + ' of ' + num(k.length) + (k.length === 1 ? ' child' : ' children'));
+    var k = kidsOf(ix, id); if (k.length && unitsOf(ix, id).every(function (x) { return !x.kids.length || all(x); })) parts.push((parts.length ? '' : 'the ') + pick('father', 'mother', 'parent') + ' of ' + num(k.length) + (k.length === 1 ? ' child' : ' children'));
     if (!parts.length) return p.name + (p.deceased ? ' was' : ' is') + ' part of this family.';
     var out = parts.length === 1 ? parts[0] : parts.slice(0, -1).join(', ') + ', and ' + parts[parts.length - 1];
     return p.name + (p.deceased ? ' was ' : ' is ') + out + '.';

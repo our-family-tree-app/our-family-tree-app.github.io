@@ -217,11 +217,11 @@ const Tree = (() => {
   const lid = () => panelEl && !panelEl.hidden && !panelEl.classList.contains('gone') ? panelEl.offsetHeight + 12 : 54;
   function panel() {
     if (!panelEl) return; const f = S.focus && P(S.focus); if (!f) S.focus = null; const u = plan(S.focus).unit, other = u && S.ix.main && u.id !== S.ix.main.id;
-    panelEl.replaceChildren(...(f ? [h('p', { 'aria-live': 'polite' }, h('b', {}, shown(f)), h('span', {}, Core.sentence(S.ix, S.focus))), btn('Full page', () => openPerson(S.focus, view.querySelector('.node.focus .face')), 'main small'), h('button', { type: 'button', cls: 'btn small', 'aria-label': 'How are we related?', onclick: () => relatedScreen(me().personId && me().personId !== S.focus ? me().personId : null, S.focus) }, 'Related?'), h('button', { type: 'button', cls: 'icon', 'aria-label': 'Hide this bar', onclick: hidePanel }, icon('close'))] : []));
+    panelEl.replaceChildren(...(f ? [h('p', { 'aria-live': 'polite' }, h('b', {}, shown(f)), h('span', {}, sentence(S.focus))), btn('Full page', () => openPerson(S.focus, view.querySelector('.node.focus .face')), 'main small'), h('button', { type: 'button', cls: 'btn small', 'aria-label': 'How are we related?', onclick: () => relatedScreen(me().personId && me().personId !== S.focus ? me().personId : null, S.focus) }, 'Related?'), h('button', { type: 'button', cls: 'icon', 'aria-label': 'Hide this bar', onclick: hidePanel }, icon('close'))] : []));
     const now = S.focus || ''; if (panelEl._for !== now) { panelEl._for = now; panelEl.classList.remove('gone'); if (f) waitPanel(); else clearTimeout(panelT); }
-    panelEl.hidden = !f; view.classList.toggle('foc', !!(f || other)); allBtn.lastChild.textContent = f || other ? 'Whole family' : S.open.size ? 'Close all' : 'Open all'; addBtn.hidden = !f || canEdit(S.focus) === 'no';
+    panelEl.hidden = !f; view.classList.toggle('foc', !!(f || other)); allBtn.lastChild.textContent = f || other ? 'Whole family' : S.open.size ? 'Close all' : 'Open all'; addBtn.hidden = !f || !adds() || canEdit(S.focus) === 'no';
     const pr = u && Core.orderProblem(S.ix, u); warnEl.replaceChildren(); warnEl.hidden = true;
-    if (pr && isInner() && S.keepOrder !== u.id + pr.first + pr.second) { warnEl.hidden = false; warnEl.append(h('span', {}, `The birth dates say ${P(pr.second).name} is elder than ${P(pr.first).name}, but the order says otherwise.`), btn('Decide', () => orderChoice(u, pr), 'small')); }
+    if (pr && (isInner() || isRel() && canEditUnit(unitRec(u.id) || {}) === 'yes') && S.keepOrder !== u.id + pr.first + pr.second) { warnEl.hidden = false; warnEl.append(h('span', {}, `The birth dates say ${P(pr.second).name} is elder than ${P(pr.first).name}, but the order says otherwise.`), btn('Decide', () => orderChoice(u, pr), 'small')); }
   }
   let allBtn, addBtn, warnEl;
   function mount(main) {

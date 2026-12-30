@@ -40,7 +40,7 @@ const Tour = (() => {
       big && { tab: 'tree', at: () => q('.view [data-chip]'), t: 'Open a branch', s: 'The small number under a name shows how many children there are. Tap it to see them.' },
       big && { tab: 'tree', at: () => q('.view .tools:not(.left)'), t: 'Move around', s: 'Drag to move, pinch to come nearer. These buttons bring everyone back into view.' },
       { tab: 'home', at: () => q('header.top button[aria-label=Search]'), t: 'Find anyone', s: 'Type a name, a town or a number.' },
-      { tab: 'more', at: () => q('main .item'), t: mine ? 'Your own page' : 'More', s: mine ? 'Add your photo, birth date and town here. Everyone will be glad to see your face.' : 'Your settings are here.' },
+      { tab: 'more', at: () => q('main .item'), t: mine ? 'Your own page' : 'More', s: mine ? isRel() ? 'Add your photo and birth date here. On your page, tap “Add relative” to add your children and the rest of your own family.' : 'Add your photo, birth date and town here. Everyone will be glad to see your face.' : 'Your settings are here.' },
       { tab: 'more', at: () => line('Who can see what'), t: 'You decide who sees what', s: 'For each thing about you: the whole family, only close family, or nobody else.' },
       { tab: 'more', at: () => line('Family documents'), t: 'Important papers', s: 'Aadhaar, PAN, policies and certificates. They are locked with your PIN, and you choose who may open each one.' },
       { tab: 'more', at: () => tab('home'), t: 'Going back', s: (device() === 'iPhone' ? 'Swipe from the left edge of the screen to close one page at a time.' : 'The back button closes one page at a time and brings you to Home. From Home it closes the app.') + ' You can take this tour again under More.' }

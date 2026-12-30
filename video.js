@@ -12,7 +12,7 @@ const Video = (() => {
     inp.addEventListener('change', async () => { const f = inp.files[0]; inp.remove(); if (!f) return; busyBar(1); try { await then(f); } catch (e) { toast(e instanceof ApiError ? e.message : 'This file can’t be opened on this phone.' + tip); } finally { busyBar(-1); } });
     inp.addEventListener('cancel', () => inp.remove()); inp.click();
   }
-  const kinds = id => [['video', 'A video', 'Up to 3 minutes. You can put music in it', () => choose('video/*', f => editor(f, id))], ['music', 'Music or a voice message', 'Up to 3 minutes, with a picture', () => choose('audio/*', f => editor(f, id, true))]];
+  const kinds = (id, to) => [['video', 'A video', 'Up to 3 minutes. You can put music in it', () => choose('video/*', f => editor(f, id, false, to))], ['music', 'Music or a voice message', 'Up to 3 minutes, with a picture', () => choose('audio/*', f => editor(f, id, true, to))]];
   const add = id => pickOne('Add a video or music', kinds(id));
   /* what is inside the chosen file */
   async function look(file) {
@@ -116,13 +116,13 @@ const Video = (() => {
   }
 
   /* ---------- cutting, sound, words ---------- */
-  async function editor(file, id, tune) {
+  async function editor(file, id, tune, to) { /* to: who sees it, when that is already chosen */
     const isTune = /^audio\//.test(file.type) || /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|amr)$/i.test(file.name), isFilm = /^video\//.test(file.type) || /\.(mp4|mov|webm|mkv|3gp|m4v)$/i.test(file.name); if (isTune !== isFilm) tune = isTune;
     if (!isTune && !isFilm) throw new ApiError({ msg: tune ? 'Please choose a music or sound file.' : 'Please choose a video.' }); if (!S.online && !CFG.demo) throw new ApiError({ code: 'offline', msg: 'Please connect to the internet to add this.' });
     const m = tune ? await hear(file) : await look(file); if (m.dur < 1) throw new ApiError({ msg: 'This is shorter than one second.' }); let a = 0, b = Math.min(m.dur, LONG), size = 'good', p = tune ? { as: 'tune', rate: TUNE + 6e4 } : await plan(m, size), making = null; if (!p) throw new ApiError({ msg: 'This phone can’t make this video smaller.' + tip });
     const url = URL.createObjectURL(file), sel = [id], thing = tune ? 'this music' : 'this video', film = h(tune ? 'audio' : 'video', { src: url, playsinline: '', preload: 'auto', 'aria-label': tune ? 'The chosen music' : 'The chosen video' }), big = h('button', { type: 'button', cls: 'go', 'aria-label': 'Play' }, icon('play')), box = h('div', { cls: 'vbox' + (tune ? ' tune' : '') }, film, big);
     const shots = h('div', { cls: 'shots' + (tune ? ' wave' : '') }), L = h('div', { cls: 'cut' }), R = h('div', { cls: 'cut' }), frame = h('div', { cls: 'sel' }), now = h('div', { cls: 'now' }), hnd = n => h('button', { type: 'button', cls: 'hnd', role: 'slider', 'aria-label': n, 'aria-valuemin': 0, 'aria-valuemax': Math.round(m.dur) }), H1 = hnd('Where it starts'), H2 = hnd('Where it ends'), bar = h('div', { cls: 'trim' }, shots, L, R, frame, now, H1, H2);
-    const says = h('p', { cls: 'note', role: 'status' }), t = h('input', { maxlength: 120, dir: 'auto', placeholder: tune ? 'For example: Dadi’s favourite naat' : 'For example: Eid morning at home' }), c = h('textarea', { dir: 'auto', maxlength: 500, placeholder: 'Who, where, and what was happening', style: { minHeight: '80px' } }), y = h('input', { inputmode: 'numeric', maxlength: 4 }), v = whoButton({ v: startOf('video', [id]), title: thing, audience: vis => ({ t: 'photos', kind: 'video', people: sel, vis }) });
+    const says = h('p', { cls: 'note', role: 'status' }), t = h('input', { maxlength: 120, dir: 'auto', placeholder: tune ? 'For example: Dadi’s favourite naat' : 'For example: Eid morning at home' }), c = h('textarea', { dir: 'auto', maxlength: 500, placeholder: 'Who, where, and what was happening', style: { minHeight: '80px' } }), y = h('input', { inputmode: 'numeric', maxlength: 4 }), v = whoButton({ v: to ? to.v : startOf('video', [id]), to: to && to.to, title: thing, audience: vis => ({ t: 'photos', kind: 'video', people: sel, vis }) });
     /* sound: its own, only music, both or none */
     let how = m.audio ? 'own' : 'none', song = null, at = 0, loud = .4; const tuneEl = tune ? null : h('audio', { preload: 'auto' }), musical = () => how === 'music' || how === 'both';
     const paint = () => {

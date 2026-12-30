@@ -238,6 +238,12 @@ body.cropping .toast{bottom:auto;top:12px}
 .band{position:absolute;transform:translateX(-50%);border-top:2px solid color-mix(in oklab,var(--link) 50%,var(--bg));text-align:center;pointer-events:none;border-radius:2px;line-height:15px}.band i{font-style:normal;font-weight:700;font-size:12.5px;color:var(--link);white-space:nowrap}.lab i.g{display:none}.z2 .lab i.g{display:block}.z2 .band,.z0 .band{display:none}
 .scroll .foot{bottom:-40px;margin-bottom:-24px;padding:10px 0 12px}
 .ev small{display:block}
+/* sharing with one person (with.js) */
+.pick.sub{margin:-2px 0 6px 24px;width:auto;border-style:dashed;border-color:var(--link)}.pick.sub>svg.i{opacity:1;stroke-width:2;color:var(--soft)}
+.photos .give .tick{position:absolute;top:6px;right:6px;background:#fffd;border-color:#0006;color:#14261f;box-shadow:0 1px 4px #0006}.photos .give[aria-pressed=true]:not(.free){outline:4px solid var(--link);outline-offset:-4px}.photos .give[aria-pressed=true]:not(.free) .tick{background:var(--brand);border-color:#fff;color:#fff}.photos .give[aria-pressed=true]:not(.free) img{transform:scale(.94);border-radius:12px}.photos .give.free img{opacity:.55}.photos .give img{transition:transform .15s,opacity .15s}
+.tick.free,.item.free .tick{border-color:transparent!important;background:var(--field2)!important;color:var(--soft)!important}.tick.free svg.i,.give.free .tick svg.i{stroke-width:2;width:20px;height:20px}.item.give[aria-pressed=true]:not(.free){background:color-mix(in oklab,var(--link) 9%,var(--bg))}
+.check.wide{min-height:60px;border-bottom:1px solid var(--line);padding:6px 0}.check.wide .t{flex:1;min-width:0}.check.wide .t b{display:block}.check.wide .one{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wrap p svg.i{width:20px;height:20px;vertical-align:-4px}
 /* family documents (papers.js) */
 .pgate{display:flex;gap:12px;align-items:center}.pgate p{margin:0;flex:1}
 .pcode{font:700 24px/1.5 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;text-align:center;background:var(--field);border:1.5px dashed var(--edge);border-radius:14px;padding:12px;margin:0;overflow-wrap:anywhere;user-select:all}

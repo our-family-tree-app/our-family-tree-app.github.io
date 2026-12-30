@@ -117,14 +117,25 @@ const ONC = 'light-dark(#fff,#0e1815)'; function deep(id) { const b = S.ix.branc
 function face(id, r, plain) { const p = P(id), c = color(id); return h('span', { cls: 'face', style: { '--c': p.deceased ? null : c, '--r': r ? r + 'px' : null }, 'aria-hidden': 'true' }, p.photo && !plain ? img(p.photo) : initials(p)); }
 function pill(id) { const n = S.ix.num[id]; return n ? h('span', { cls: 'pill', style: { '--c': color(id), '--cn': ONC } }, n) : null; }
 function life(p) { const b = p.birth ? Core.dateText({ q: p.birth.q === 'about' ? 'about' : 'year', y: p.birth.y }) : '', d = p.death ? Core.dateText({ q: p.death.q === 'about' ? 'about' : 'year', y: p.death.y }) : ''; return p.deceased ? (b || d ? (b || '?') + ' to ' + (d || '?') : '') : b ? 'born ' + b : ''; }
-const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
-function innerLabel() { const s = S.data.settings.innerLabel; if (s) return s; const m = S.ix.main; return m && m.kids.length ? cap(Core.rowWord(S.ix, m.kids.map(k => k.id))) : 'Brothers and sisters'; }
-function roleName(r) { return r === 'admin' ? 'Admin' : r === 'inner' ? ({ Brothers: 'Brother', Sisters: 'Sister', 'Brothers and sisters': 'Brother or sister' }[innerLabel()] || innerLabel()) : r === 'guest' ? 'In-law' : 'Family viewer'; }
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s, plural = (n, a, b) => n + ' ' + (n === 1 ? a : b);
+/* someone who gets only a part of our family */
+const few = () => me().role === 'guest' || isRel() && !!me().sees;
+/* they may get only some of a row of brothers and sisters. Certainly complete: rows of their own relatives, and of their husband or wife */
+const wholeRow = u => u.kids.every(k => !P(k.id).part) || ['names', 'men', 'all'].includes(me().sees || S.data.settings.guestSees) && Core.spousesOf(S.ix, me().personId).some(x => u.kids.some(k => k.id === x));
+const sentence = id => Core.sentence(S.ix, id, few() ? wholeRow : null);
+function innerLabel() { const s = S.data.settings.innerLabel; if (s) return s; const m = !few() && S.ix.main; return m && m.kids.length ? cap(Core.rowWord(S.ix, m.kids.map(k => k.id))) : 'Brothers and sisters'; }
+function roleName(r) { return r === 'admin' ? 'Admin' : r === 'inner' ? ({ Brothers: 'Brother', Sisters: 'Sister', 'Brothers and sisters': 'Brother or sister' }[innerLabel()] || innerLabel()) : r === 'relative' ? 'Relative' : r === 'guest' ? 'In-law' : 'Family viewer'; }
 function tierName(t) { return t === 'F' ? 'Family' : t === 'M' ? 'Mahram rule' : t === 'C' ? 'Close family' : t === 'G' ? 'Close family and grandparents' : t === 'B' ? innerLabel() + ' only' : 'Only me'; }
-const me = () => S.data.me, isAdmin = () => me().role === 'admin', isInner = () => me().role === 'admin' || me().role === 'inner';
+const me = () => S.data.me, isAdmin = () => me().role === 'admin', isInner = () => me().role === 'admin' || me().role === 'inner', isRel = () => me().role === 'relative';
+/* may add people: brothers and sisters to their branch, a relative to their own family */
+const adds = () => isInner() || isRel();
+/* what a relative looks after. The script says it for each page. 3: own family, not of our blood. 2: own family. 1: a husband or wife in it. 0: not theirs */
+const careOf = id => isRel() && P(id) && P(id).care || 0;
 let branchCache; function myBranch() { if (!branchCache || branchCache.ix !== S.ix) branchCache = { ix: S.ix, s: Core.branchSet(S.ix, me().personId) }; return branchCache.s; }
 /* yes, ask or no: only to choose which buttons to show. The script decides again by itself. */
-function canEdit(id) { if (isAdmin()) return 'yes'; if (id === me().personId) return 'yes'; if (!isInner() || P(id) && P(id).part) return 'no'; return myBranch()[id] ? 'yes' : 'ask'; }
+function canEdit(id) { if (isAdmin()) return 'yes'; if (id === me().personId) return 'yes'; if (!adds() || P(id) && P(id).part) return 'no'; return (isRel() ? careOf(id) : myBranch()[id]) ? 'yes' : 'ask'; }
+/* may this reader change a photo, video or story? A relative: their own, and those that show their own family */
+const mayTouch = x => x.by === me().userId || (x.people || []).some(i => isRel() ? careOf(i) : isInner() && canEdit(i) !== 'no');
 /* English unless this person chose another language for themselves */
 const lang = () => me().lang == null ? S.data.settings.lang || '' : me().lang;
 function rel(a, b) { return Core.relation(S.ix, a, b, lang(), S.data.settings.words); }
@@ -183,11 +194,11 @@ function doBtn(label, fn, cls, ic) { const b = btn(label, working(() => b, fn), 
 const waLink = (num, text) => 'https://wa.me/' + String(num || '').replace(/\D/g, '') + '?text=' + encodeURIComponent(text);
 function waNum(phone) { let d = String(phone || '').replace(/\D/g, '').replace(/^0+/, ''); return d.length === 10 ? S.data.settings.country + d : d; }
 function wa(label, num, text) { return h('a', { cls: 'btn wa', href: waLink(num, text), target: '_blank', rel: 'noopener noreferrer' }, label); }
-async function save(ops, note, msg) {
-  const r = await api('save', { ops, note, fresh: true }); await take(r); if (!S.data) return r;
-  if (r.asked) toast('Sent for approval. It shows after that branch or an Admin says yes.');
-  else toast(msg || 'Saved.', r.batch && 'Undo', async () => { try { await take(await api('undo', { batch: r.batch, fresh: true })); toast('Undone.'); } catch (e) { toast(e.message); } });
-  return r;
+async function save(ops, note, msg) { const r = await api('save', { ops, note, fresh: true }); await take(r); if (S.data) saved(r, msg); return r; }
+/* what happened to a change, with a way back. batches: several saves that belong together */
+function saved(r, msg, batches, after) {
+  const l = batches || (r.batch ? [r.batch] : []); if (r.asked) return toast('Sent for approval. It shows after that branch or an Admin says yes.');
+  toast(msg || 'Saved.', l.length && 'Undo', async () => { try { let x; for (const b of l.slice().reverse()) x = await api('undo', { batch: b, fresh: true }); await take(x); toast('Undone.'); if (after) after(); } catch (e) { toast(e.message); } });
 }
 async function download(name, blob) {
   if (CFG.demo && window.claude && claude.use) { const d = await claude.use('downloads').catch(() => null); if (d) { try { await d.save({ filename: name, data: blob }); return true; } catch (e) { toast('The file was not saved.'); return false; } } }
