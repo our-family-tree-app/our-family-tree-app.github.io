@@ -72,7 +72,7 @@ async function api(op, args, quick) {
       try {
         if (CFG.local) r = await CFG.local(body);
         else {
-          const c = new AbortController(), t = setTimeout(() => c.abort(), /^(photo|video)|share\.file|import|export|backup/.test(op) ? 120000 : 45000);
+          const c = new AbortController(), t = setTimeout(() => c.abort(), /^(photo|video)|papers\.(add)?file|share\.file|import|export|backup/.test(op) ? 120000 : 45000);
           try { const f = await fetch(CFG.api, { method: 'POST', body: JSON.stringify(body), credentials: 'omit', redirect: 'follow', signal: c.signal }); r = await f.json(); } finally { clearTimeout(t); }
         }
         setOnline(true);
