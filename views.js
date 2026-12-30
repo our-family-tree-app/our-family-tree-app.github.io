@@ -88,8 +88,11 @@ const Views = (() => {
   }
   /* Everyone in the room sees a big screen. ok(person, field) or ok(null, photo or story) says what a show may use: only what is for the whole family,
      unless the reader says that everyone watching may see the rest too. */
-  const limited = x => !!(x.lim || x.toMe || x.vis && x.vis !== 'F' || (x.not || []).length);
-  const forAll = (id, f) => { if (!id) return !limited(f); const p = P(id); if (p.part || p.hidden) return false; if (f === 'photo') { const x = p.photo && S.data.photos.find(z => z.id === p.photo); return !!x && !limited(x); } return !(p.lim || []).includes(f); };
+  /* The family of a wife or husband: our family sees at most their names, so their photos and details are not for everyone, also when this reader may see them */
+  let side = {}; const theirSide = id => { const ix = S.ix, m = ix.main; if (!m || me().role === 'guest' || S.data.settings.kinSees === 'all') return false;
+    if (side.ix !== ix) { const s = Core.bloodSet(ix, [...m.kids.map(k => k.id), m.a, m.b].filter(Boolean)); Object.keys(s).forEach(x => Core.spousesOf(ix, x).forEach(y => { s[y] = 1; })); Object.keys(s).forEach(x => Core.kidsOf(ix, x).forEach(k => { s[k.id] = 1; })); side = { ix, s }; } return !side.s[id] && !!(ix.birth[id] || ix.step[id] || ix.own[id]); };
+  const limited = x => !!(x.lim || x.toMe || x.vis && x.vis !== 'F' || (x.not || []).length || (x.people || []).some(theirSide));
+  const forAll = (id, f) => { if (!id) return !limited(f); const p = P(id); if (p.part || p.hidden || theirSide(id)) return false; if (f === 'photo') { const x = p.photo && S.data.photos.find(z => z.id === p.photo); return !!x && !limited(x); } return !(p.lim || []).includes(f); };
   const sface = (id, r, ok) => face(id, r, !ok(id, 'photo'));
   function room(items, go) {
     const n = items.filter(limited).length; if (!n) return go(forAll);
@@ -152,5 +155,5 @@ const Views = (() => {
   function missing() { screen('What is missing', () => { const g = gaps(); let lim = 60; const box = h('div', { cls: 'list' }), draw = () => box.replaceChildren(...g.list.slice(0, lim).map(x => row(x.id, 'No ' + x.miss.join(', '), () => editPerson(x.id), icon('edit'))), g.list.length > lim ? btn('Show more', () => { lim += 100; draw(); }) : ''); draw(); return h('div', { cls: 'wrap' }, h('p', {}, `${g.pct}% of the basic details are filled in for the ${plural(g.n, 'person', 'people')} you look after.`), h('div', { cls: 'meter' }, h('i', { style: { width: g.pct + '%' } })), g.list.length ? box : h('p', {}, 'Nothing is missing. Well done!')); }, { live: true }); }
   function gapCard() { if (S.as) return null; const g = gaps(); if (g.n < 2 || g.pct > 92) return null; return h('button', { cls: 'item', onclick: missing }, h('span', { cls: 't' }, h('b', {}, `The basics are ${g.pct}% filled in`), h('span', { cls: 'meter', style: { display: 'block', margin: '6px 0' } }, h('i', { style: { width: g.pct + '%' } })), h('small', {}, 'See whose photo, birth date or town is missing')), icon('next')); }
   const plays = () => h('div', { cls: 'plays' }, h('button', { type: 'button', cls: 'play', onclick: familyShow }, icon('play'), h('span', {}, h('b', {}, 'Family show'), h('br'), h('small', {}, 'Plays by itself'))), h('button', { type: 'button', cls: 'play', style: { '--p1': 'light-dark(#a3552a,#7d4120)', '--p2': 'light-dark(#5e2c12,#3f1d0b)' }, onclick: quiz }, icon('quiz'), h('span', {}, h('b', {}, 'Family quiz'), h('br'), h('small', {}, own('quizBest') ? `Best: ${own('quizBest')} of 8` : '8 questions'))));
-  return { bar, wheel, homes, again: () => again(), show, room, face: sface, photoSlide, familyShow, quiz, weekly, gapCard, plays, missing, questions, state: () => ({ root, sel }), reset: () => { root = sel = null; } };
+  return { bar, wheel, homes, forAll, again: () => again(), show, room, face: sface, photoSlide, familyShow, quiz, weekly, gapCard, plays, missing, questions, state: () => ({ root, sel }), reset: () => { root = sel = null; } };
 })();

@@ -246,3 +246,6 @@ body.cropping .toast{bottom:auto;top:12px}
 .pscans{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}.pscans>div{display:grid;gap:6px}.pscans .btn{aspect-ratio:auto;overflow:visible;background:var(--bg);border:2px solid var(--bad);padding:4px 12px}.ppdf{display:grid;place-items:center;height:100%;font-weight:700}
 .pfull{display:grid;gap:10px}.pfull>button:not(.btn){border:1px solid var(--line);border-radius:14px;padding:0;overflow:hidden;background:var(--field2);min-height:120px}.pfull img{width:100%;display:block}
 .pbig{overflow:auto;margin:-16px;touch-action:pan-x pan-y pinch-zoom}.pbig img{width:100%;min-width:900px;display:block}
+/* the tree on paper */
+.sheets{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:6px 16px 14px;scrollbar-width:none;align-items:flex-start;transition:opacity .15s;min-height:220px}.sheets::-webkit-scrollbar{display:none}.sheets.busy{opacity:.45}.sheets button{flex:none;border:0;padding:0;background:#fff;scroll-snap-align:center;border-radius:4px;box-shadow:0 1px 3px #0003,0 6px 22px #0002;overflow:hidden;cursor:zoom-in}.sheets canvas{display:block;width:100%;height:auto}.sheetbig{background:#fff}.sheetbig canvas{display:block;max-width:none;height:auto}
+@media(min-width:900px){.sheets{flex-wrap:wrap;justify-content:center;overflow:visible}}
