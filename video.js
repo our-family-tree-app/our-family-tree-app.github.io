@@ -12,8 +12,42 @@ const Video = (() => {
     inp.addEventListener('change', async () => { const f = inp.files[0]; inp.remove(); if (!f) return; busyBar(1); try { await then(f); } catch (e) { toast(e instanceof ApiError ? e.message : 'This file can’t be opened on this phone.' + tip); } finally { busyBar(-1); } });
     inp.addEventListener('cancel', () => inp.remove()); inp.click();
   }
-  const kinds = (id, to) => [['video', 'A video', 'Up to 3 minutes. You can put music in it', () => choose('video/*', f => editor(f, id, false, to))], ['music', 'Music or a voice message', 'Up to 3 minutes, with a picture', () => choose('audio/*', f => editor(f, id, true, to))]];
-  const add = id => pickOne('Add a video or music', kinds(id));
+  /* what can be added. Recording needs the microphone: a browser asks for it, the Android app from our page has no such permission, so there only a file can be chosen */
+  const canRecord = () => CFG.demo || !window.FamilyApp && !!(self.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  const filmFor = (id, to) => choose('video/*', f => editor(f, id, false, to)), sounds = (id, to, said) => [...(canRecord() ? [['mic', 'Record a voice message', 'Speak now, up to 3 minutes', () => record(id, to, said)]] : []), ['music', canRecord() ? 'Choose music or a sound file' : 'Music or a voice message', 'Up to 3 minutes, with a picture', () => tuneFor(id, to, said)]];
+  const tuneFor = (id, to, said) => choose('audio/*', f => editor(f, id, true, to, said)), kinds = (id, to) => [['video', 'A video', 'Up to 3 minutes. You can put music in it', () => filmFor(id, to)], ...sounds(id, to)];
+  const add = id => filmFor(id), voice = (id, said) => pickOne('Add a voice or music', sounds(id, null, said));
+
+  /* ---------- a voice message, recorded here ---------- */
+  /* said: the question it answers, used as its caption */
+  function record(id, to, said) {
+    if (!S.online && !CFG.demo) return toast('Please connect to the internet to add this.');
+    const bars = h('div', { cls: 'live', 'aria-hidden': 'true' }, Array.from({ length: 36 }, () => h('i'))), time = h('p', { cls: 'rectime' }, '0:00'), says = h('p', { role: 'status' }, 'Tap the button and speak. It can be an old story, advice or a greeting.'), big = h('button', { type: 'button', cls: 'rec', 'aria-label': 'Start recording', onclick: () => rec ? stop() : begin() }, icon('mic')), other = btn('Choose a recording instead', () => { pop(s); tuneFor(id, to, said); }, 'small');
+    let rec = null, stream = null, sound = null, beat = 0, keep = false, parts = [], sleep = null; tools().catch(() => { }); /* the editor is fetched while the person speaks */
+    const end = () => { clearInterval(beat); if (stream) stream.getTracks().forEach(t => t.stop()); if (sound) sound.close().catch(() => { }); if (sleep) sleep(); stream = sound = sleep = null; };
+    const stop = () => { if (!rec || rec.state === 'inactive') return; keep = true; big.disabled = true; rec.stop(); };
+    const s = sheet('Record a voice message', [said && h('h2', {}, said), says, bars, time, big, other], { gone: () => { if (rec && rec.state !== 'inactive') rec.stop(); end(); } });
+    async function begin() {
+      big.disabled = true;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { noiseSuppression: true, autoGainControl: true } }); if (!s.el.isConnected) return end();
+        const kind = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find(x => MediaRecorder.isTypeSupported(x)); rec = new MediaRecorder(stream, Object.assign({ audioBitsPerSecond: 96e3 }, kind && { mimeType: kind }));
+        rec.ondataavailable = e => { if (e.data.size) parts.push(e.data); }; rec.onstop = () => done(rec.mimeType || kind || 'audio/webm'); stream.getAudioTracks()[0].addEventListener('ended', stop); rec.start(1000);
+      } catch (e) {
+        end(); rec = null; big.disabled = false; says.textContent = CFG.demo ? 'The microphone can’t be used inside this preview. It works in the real app when you open it in Chrome. Here you can choose a sound file instead.' : e && e.name === 'NotFoundError' ? 'No microphone was found on this phone.' : 'The microphone is switched off for this app. Allow it in the settings of your browser, or choose a recording made with another app.'; return;
+      }
+      const t0 = performance.now(); let look = null; try { sound = new AudioContext(); look = sound.createAnalyser(); look.fftSize = 1024; sound.createMediaStreamSource(stream).connect(look); } catch (e) { look = null; } const wave = new Uint8Array(1024), all = [...bars.children].map(() => 0);
+      buzz(18); big.disabled = false; big.classList.add('on'); big.replaceChildren(h('i')); big.setAttribute('aria-label', 'Stop recording'); says.textContent = 'Recording. Tap the button again when you are done.'; other.hidden = true; sleep = await awake();
+      beat = setInterval(() => {
+        const t = (performance.now() - t0) / 1000; time.textContent = clock(Math.min(t, LONG)) + (t > LONG - 30 ? ` of ${clock(LONG)}` : ''); if (t >= LONG) return stop();
+        if (look) { look.getByteTimeDomainData(wave); let m = 0; for (const x of wave) m = Math.max(m, Math.abs(x - 128)); all.push(Math.min(1, Math.sqrt(m / 128) * 1.15)); all.shift(); all.forEach((x, i) => bars.children[i].style.height = Math.max(8, x * 100) + '%'); }
+      }, 90);
+    }
+    async function done(kind) {
+      end(); if (!keep) return; const type = kind.split(';')[0], f = new File(parts, 'voice.' + ({ 'audio/mp4': 'm4a', 'audio/ogg': 'ogg' }[type] || 'webm'), { type }); pop(s); busyBar(1);
+      try { await editor(f, id, true, to, said, true); } catch (e) { toast(e instanceof ApiError ? e.message : 'This recording could not be opened. Please try again.'); } finally { busyBar(-1); }
+    }
+  }
   /* what is inside the chosen file */
   async function look(file) {
     const M = await tools(), input = new M.Input({ source: new M.BlobSource(file), formats: M.FORMATS }), track = await input.getPrimaryVideoTrack().catch(() => null); if (!track) throw new ApiError({ msg: 'This is not a video this phone can open.' + tip });
@@ -103,10 +137,10 @@ const Video = (() => {
   const copyOf = (c, side) => { const k = Math.min(1, (side || 1e9) / Math.max(c.width, c.height)), o = h('canvas', { width: Math.max(2, Math.round(c.width * k)), height: Math.max(2, Math.round(c.height * k)) }); o.getContext('2d').drawImage(c, 0, 0, o.width, o.height); return o; }, jpeg = c => c.toDataURL('image/jpeg', .74).split(',')[1];
 
   /* ---------- the picture that goes with music ---------- */
-  async function drawCover(title) {
+  async function drawCover(title, ic) {
     try { await document.fonts.load('700 56px Messiri'); } catch (e) { } const c = h('canvas', { width: 960, height: 720 }), g = c.getContext('2d'), s = g.createLinearGradient(0, 0, 960, 720); s.addColorStop(0, '#0f7059'); s.addColorStop(1, '#06382c'); g.fillStyle = s; g.fillRect(0, 0, 960, 720);
     g.strokeStyle = '#ffffff1c'; g.lineWidth = 3; for (let r = 190; r < 900; r += 74) { g.beginPath(); g.arc(480, 272, r, 0, 7); g.stroke(); } g.strokeStyle = '#e5ab3d'; g.lineWidth = 7; g.beginPath(); g.arc(480, 272, 132, 0, 7); g.stroke();
-    g.save(); g.translate(384, 180); g.scale(7.6, 7.6); g.lineWidth = 1.7; g.lineCap = g.lineJoin = 'round'; g.stroke(new Path2D(ICONS.music)); g.restore();
+    g.save(); g.translate(384, 180); g.scale(7.6, 7.6); g.lineWidth = 1.7; g.lineCap = g.lineJoin = 'round'; g.stroke(new Path2D(ICONS[ic || 'music'])); g.restore();
     g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '700 56px Messiri, Mukta, sans-serif'; const L = ['']; for (const w of String(title || '').split(/\s+/)) { const t = (L[L.length - 1] + ' ' + w).trim(); if (g.measureText(t).width > 820 && L[L.length - 1]) L.push(w); else L[L.length - 1] = t; }
     if (L.length > 3) { L.length = 3; L[2] += '…'; } L.forEach((t, i) => g.fillText(t, 480, 510 + i * 66, 860)); return c;
   }
@@ -116,13 +150,13 @@ const Video = (() => {
   }
 
   /* ---------- cutting, sound, words ---------- */
-  async function editor(file, id, tune, to) { /* to: who sees it, when that is already chosen */
+  async function editor(file, id, tune, to, said, own1) { /* to: who sees it, when that is already chosen. said: a caption. own1: it was recorded just now */
     const isTune = /^audio\//.test(file.type) || /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|amr)$/i.test(file.name), isFilm = /^video\//.test(file.type) || /\.(mp4|mov|webm|mkv|3gp|m4v)$/i.test(file.name); if (isTune !== isFilm) tune = isTune;
-    if (!isTune && !isFilm) throw new ApiError({ msg: tune ? 'Please choose a music or sound file.' : 'Please choose a video.' }); if (!S.online && !CFG.demo) throw new ApiError({ code: 'offline', msg: 'Please connect to the internet to add this.' });
+    if (!isTune && !isFilm) throw new ApiError({ msg: tune ? 'Please choose a music or sound file.' : 'Please choose a video.' }); if (!S.online && !CFG.demo && !own1) throw new ApiError({ code: 'offline', msg: 'Please connect to the internet to add this.' });
     const m = tune ? await hear(file) : await look(file); if (m.dur < 1) throw new ApiError({ msg: 'This is shorter than one second.' }); let a = 0, b = Math.min(m.dur, LONG), size = 'good', p = tune ? { as: 'tune', rate: TUNE + 6e4 } : await plan(m, size), making = null; if (!p) throw new ApiError({ msg: 'This phone can’t make this video smaller.' + tip });
-    const url = URL.createObjectURL(file), sel = [id], thing = tune ? 'this music' : 'this video', film = h(tune ? 'audio' : 'video', { src: url, playsinline: '', preload: 'auto', 'aria-label': tune ? 'The chosen music' : 'The chosen video' }), big = h('button', { type: 'button', cls: 'go', 'aria-label': 'Play' }, icon('play')), box = h('div', { cls: 'vbox' + (tune ? ' tune' : '') }, film, big);
+    const url = URL.createObjectURL(file), sel = [id], thing = own1 ? 'this recording' : tune ? 'this music' : 'this video', film = h(tune ? 'audio' : 'video', { src: url, playsinline: '', preload: 'auto', 'aria-label': tune ? 'The chosen music' : 'The chosen video' }), big = h('button', { type: 'button', cls: 'go', 'aria-label': 'Play' }, icon('play')), box = h('div', { cls: 'vbox' + (tune ? ' tune' : '') }, film, big);
     const shots = h('div', { cls: 'shots' + (tune ? ' wave' : '') }), L = h('div', { cls: 'cut' }), R = h('div', { cls: 'cut' }), frame = h('div', { cls: 'sel' }), now = h('div', { cls: 'now' }), hnd = n => h('button', { type: 'button', cls: 'hnd', role: 'slider', 'aria-label': n, 'aria-valuemin': 0, 'aria-valuemax': Math.round(m.dur) }), H1 = hnd('Where it starts'), H2 = hnd('Where it ends'), bar = h('div', { cls: 'trim' }, shots, L, R, frame, now, H1, H2);
-    const says = h('p', { cls: 'note', role: 'status' }), t = h('input', { maxlength: 120, dir: 'auto', placeholder: tune ? 'For example: Dadi’s favourite naat' : 'For example: Eid morning at home' }), c = h('textarea', { dir: 'auto', maxlength: 500, placeholder: 'Who, where, and what was happening', style: { minHeight: '80px' } }), y = h('input', { inputmode: 'numeric', maxlength: 4 }), v = whoButton({ v: to ? to.v : startOf('video', [id]), to: to && to.to, title: thing, audience: vis => ({ t: 'photos', kind: 'video', people: sel, vis }) });
+    const says = h('p', { cls: 'note', role: 'status' }), t = h('input', { maxlength: 120, dir: 'auto', value: (said || '').slice(0, 120), placeholder: own1 ? 'For example: How our parents met' : tune ? 'For example: Dadi’s favourite naat' : 'For example: Eid morning at home' }), c = h('textarea', { dir: 'auto', maxlength: 500, placeholder: 'Who, where, and what was happening', style: { minHeight: '80px' } }), y = h('input', { inputmode: 'numeric', maxlength: 4 }), v = whoButton({ v: to ? to.v : startOf('video', [id]), to: to && to.to, title: thing, audience: vis => ({ t: 'photos', kind: 'video', people: sel, vis }) });
     /* sound: its own, only music, both or none */
     let how = m.audio ? 'own' : 'none', song = null, at = 0, loud = .4; const tuneEl = tune ? null : h('audio', { preload: 'auto' }), musical = () => how === 'music' || how === 'both';
     const paint = () => {
@@ -146,9 +180,9 @@ const Video = (() => {
       extra.replaceChildren(h('div', { cls: 'item' }, h('span', { cls: 'pic1' }, icon('music')), h('span', { cls: 't' }, h('b', {}, song.name || song.file), h('small', {}, clock(song.dur) + ' long' + (song.dur - at < b - a - .5 ? '. It starts again when it ends' : ''))), btn('Change', () => getSong(), 'small')), song.dur > 4 ? slide('Music starts at', Math.floor(song.dur - 2), 1, at, x => { at = x; live(); }, clock) : '', how === 'both' ? slide('How loud the music is', 100, 5, loud * 100, x => { loud = x / 100; live(); }, x => x + '%') : '');
     }
     /* the picture for music */
-    let cover = null, drawn = true; const showCover = async () => { if (drawn) cover = await drawCover(t.value.trim() || m.name || 'A voice from the family'); const old = box.querySelector('canvas'); if (old) old.replaceWith(cover); else box.prepend(cover); };
+    let cover = null, drawn = true; const showCover = async () => { if (drawn) cover = await drawCover(t.value.trim() || m.name || 'A voice from the family', own1 && 'mic'); const old = box.querySelector('canvas'); if (old) old.replaceWith(cover); else box.prepend(cover); };
     const covers = tune ? h('div', { cls: 'btns fill' }, btn('Choose a photo for it', () => choose('image/*', async f => { const q = await cropPhoto(f); if (!q) return; cover = await photoCover(q); drawn = false; plainB.hidden = false; await showCover(); }), 'small', 'camera'), btn('Drawn picture', () => { drawn = true; plainB.hidden = true; showCover(); }, 'small')) : null, plainB = covers && covers.lastChild; if (tune) { plainB.hidden = true; t.addEventListener('change', () => { if (drawn) showCover(); }); await showCover(); }
-    const go = btn(tune ? 'Add this music' : 'Add this video', () => make(), 'main');
+    const go = btn(own1 ? 'Add this recording' : tune ? 'Add this music' : 'Add this video', () => make(), 'main');
     async function make() {
       film.pause(); const holder = { off: false }, num = h('span', {}, '0%'), ring = h('div', { cls: 'ring' }, num), left = h('p', { cls: 'note', role: 'status' }, p.as === 'new' ? 'Making it smaller…' : 'Getting it ready…'), t0 = Date.now(), stop = await awake(); making = holder;
       const sh = sheet('One moment', [h('div', { cls: 'made' }, ring, left, h('p', {}, 'Please keep the app open until this is done.')), btn('Cancel', () => pop(sh), '')], { gone: () => { if (making === holder) { holder.off = true; making = null; stop(); try { const w = holder.stop && holder.stop(); if (w && w.catch) w.catch(() => { }); } catch (e) { } } } });
@@ -157,12 +191,12 @@ const Video = (() => {
         const with1 = !tune && musical() && song, part = with1 ? (p.as === 'keep' ? .3 : .88) : 1, pic = tune ? cover : await shot(m, m.first + a + Math.min(1, (b - a) / 4), 480), r = tune ? await still(m, a, b, cover, tell, holder) : await shrinkFilm(m, p, a, b, k => tell(k * part), holder, how === 'music' || how === 'none');
         if (holder.off) return; if (with1) { r.blob = await dub(m.M, r.blob, song, at, how === 'both' ? loud : 1, how === 'both', k => tell(part + k * (1 - part)), holder); if (holder.off) return; }
         if (r.blob.size > MAX) throw new ApiError({ msg: 'This video is still larger than 100 MB. Please choose a shorter part.' });
-        const o = { id: uid(), at: Date.now(), kind: 'video', blob: r.blob, size: r.blob.size, mime: 'video/mp4', dur: Math.round((b - a) * 10) / 10, w: tune ? cover.width : p.w, h: tune ? cover.height : p.h, thumb: pic ? jpeg(copyOf(pic, 480)) : '', set: { title: t.value, caption: c.value, year: y.value, people: sel, vis: v.value.v, to: v.value.to, not: v.value.not } };
+        const o = { id: uid(), at: Date.now(), kind: 'video', voice: !!tune, blob: r.blob, size: r.blob.size, mime: 'video/mp4', dur: Math.round((b - a) * 10) / 10, w: tune ? cover.width : p.w, h: tune ? cover.height : p.h, thumb: pic ? jpeg(copyOf(pic, 480)) : '', set: { title: t.value, caption: c.value, year: y.value, people: sel, vis: v.value.v, to: v.value.to, not: v.value.not } };
         await DB.qput(o); making = null; pop(sh); it.leave = null; pop(it); toast(r.silent ? 'Adding it now. This phone could not keep its sound.' : `Adding it now (${mb(o.size)}). You can keep using the app.`); runQueue();
       } catch (e) { if (holder.off) return; making = null; pop(sh); console.warn('Video', e && e.name, e && e.message); toast(e instanceof ApiError ? e.message : tune ? 'This music could not be saved. Please try an MP3 or M4A file.' : 'This video could not be made smaller.' + tip); } finally { if (!making) stop(); }
     }
-    const it = screen(tune ? 'Add music' : 'Add a video', () => h('div', { cls: 'wrap' }, box, covers, bar, says, p.as === 'new' ? pick : null, sounds && h('div', { cls: 'field' + (m.audio ? ' two2' : '') }, h('span', {}, 'Sound'), sounds), extra, field('Caption', t), field('About', c), field('Year', y), field('Who can see it', v), h('div', { cls: 'field' }, h('span', {}, 'People in it'), peopleTags(sel)), h('div', { cls: 'foot' }, go)), { gone: () => { film.pause(); if (tuneEl) { tuneEl.pause(); if (tuneEl.src) URL.revokeObjectURL(tuneEl.src); } setTimeout(() => URL.revokeObjectURL(url), 500); } });
-    it.leave = leaveCheck(() => !!(t.value.trim() || c.value.trim()), () => it); paint();
+    const it = screen(own1 ? 'Your voice message' : tune ? 'Add music' : 'Add a video', () => h('div', { cls: 'wrap' }, box, covers, bar, says, p.as === 'new' ? pick : null, sounds && h('div', { cls: 'field' + (m.audio ? ' two2' : '') }, h('span', {}, 'Sound'), sounds), extra, field('Caption', t), field('About', c), field('Year', y), field('Who can see it', v), h('div', { cls: 'field' }, h('span', {}, 'People in it'), peopleTags(sel)), h('div', { cls: 'foot' }, go)), { gone: () => { film.pause(); if (tuneEl) { tuneEl.pause(); if (tuneEl.src) URL.revokeObjectURL(tuneEl.src); } setTimeout(() => URL.revokeObjectURL(url), 500); } });
+    it.leave = leaveCheck(() => !!own1 || !!(t.value.trim() || c.value.trim()), () => it, own1 ? 'This recording is not added yet. It will be lost.' : ''); paint();
     /* small pictures along the bar, or how loud the music is */
     if (tune) (async () => { const n = 56, sink = new m.M.AudioBufferSink(m.track), q = []; for (let i = 0; i < n; i++) { if (!it.el.isConnected) return; const r = await sink.getBuffer(m.first + m.dur * (i + .5) / n); let s = 0; if (r) { const d = r.buffer.getChannelData(0); for (let j = 0; j < d.length; j += 8) s = Math.max(s, Math.abs(d[j])); } q.push(s); shots.append(h('i', { style: { height: Math.max(6, Math.sqrt(s) * 92) + '%' } })); } })().catch(() => { });
     else if (m.reads) (async () => { const n = 8, k = 112 / m.h, sink = new m.M.CanvasSink(m.track, { width: Math.max(2, Math.round(m.w * k)), height: 112, fit: 'cover' }); for await (const r of sink.canvasesAtTimestamps(Array.from({ length: n }, (_, i) => m.first + m.dur * (i + .5) / n))) { if (!it.el.isConnected) break; if (r) shots.append(copyOf(r.canvas)); } })().catch(() => { });
@@ -219,5 +253,5 @@ const Video = (() => {
     start.addEventListener('click', e => { e.stopPropagation(); stream(); }); return box;
   }
   async function view(x) { return player({ id: x.id, size: x.size, mime: x.mime, dur: x.dur, poster: await Promise.race([thumb(x.id), new Promise(r => setTimeout(r, 2500))]).catch(() => '') || '', piece: from => api('video.get', { id: x.id, from }) }); }
-  return { add, kinds, send, player, view, edit: editor, forget: () => films.clear() };
+  return { add, voice, kinds, send, player, view, edit: editor, forget: () => films.clear() };
 })();

@@ -16,6 +16,7 @@ function h(tag, props, ...kids) {
 }
 function add(e, kids) { for (const k of kids.flat(9)) if (k != null && k !== false) e.append(k instanceof Node ? k : String(k)); return e; }
 const ICONS = {
+  pin: 'M12 21c-4.500-5-7-8.200-7-11.500a7 7 0 0 1 14 0c0 3.300-2.500 6.500-7 11.500zM12 7a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z', book: 'M4 5c3-1 5.500-1 8 1 2.500-2 5-2 8-1v13c-3-1-5.500-1-8 1-2.500-2-5-2-8-1zM12 6v13', bag: 'M4 8h16v11H4zM9 8V5h6v3M4 13h16', mail: 'M3 6h18v12H3zM3 7l9 7 9-7', drop: 'M12 3c4 5 6 7.500 6 11a6 6 0 0 1-12 0c0-3.500 2-6 6-11z', chat: 'M12 4a8 8 0 0 0-7 12l-1 4 4-1a8 8 0 1 0 4-15z', text: 'M2.500 18l5-12 5 12M4.300 14h6.400M14.500 18l3.300-8 3.300 8M15.700 15.300h4.200', mic: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4M9 21h6', photos: 'M3 8h14v12H3zM7 8V4h14v12h-4M3 17l4-4 4 4 2-2 4 4',
   print: 'M7 8V3h10v5M7 17H4v-7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7h-3M7 14h10v7H7zM17 11h.01', save: 'M12 4v11M7 11l5 5 5-5M5 20h14',
   tree: 'M12 4v5M5 20v-4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v4M12 9v11', home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', time: 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
   more: 'M5 12h.01M12 12h.01M19 12h.01', back: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7', close: 'M6 6l12 12M18 6L6 18', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', edit: 'M4 20l1-5L16 4l4 4L9 19z',
@@ -51,7 +52,7 @@ const DB = (() => {
 const COLOURS = [['green', 'Emerald and gold', '#0a5a48', '#e5ab3d'], ['maroon', 'Maroon and marigold', '#861f41', '#f3a71b'], ['blue', 'Blue and gold', '#1f3f8a', '#f0b13c'], ['plum', 'Plum and gold', '#5f2a75', '#ecae45']];
 const own = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ''; v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) { return ''; } };
 function paintColours(family) {
-  if (family !== undefined) own('familyColour', family); const c = own('colour') || own('familyColour') || 'green', d = document.documentElement, l = own('light'); d.dataset.color = COLOURS.some(x => x[0] === c) ? c : 'green'; if (l) d.dataset.theme = l; else delete d.dataset.theme;
+  if (family !== undefined) own('familyColour', family); const c = own('colour') || own('familyColour') || 'green', d = document.documentElement, l = own('light'); d.dataset.color = COLOURS.some(x => x[0] === c) ? c : 'green'; if (l) d.dataset.theme = l; else delete d.dataset.theme; if (own('size')) d.dataset.size = own('size'); else delete d.dataset.size;
   const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = COLOURS.find(x => x[0] === d.dataset.color)[2];
 }
 paintColours();
@@ -86,7 +87,7 @@ async function api(op, args, quick) {
     }
   } finally { free(); }
 }
-function setOnline(v) { if (S.online !== v) { S.online = v; if (S.data) drawStrip(); if (v) runQueue(); } }
+function setOnline(v) { if (S.online !== v) { S.online = v; if (S.data) drawStrip(); if (v && S.data) runQueue(); } }
 
 /* ---------- photos ---------- */
 const urls = new Map(), want = new Set(), waitingImg = new Map(); let wantTimer;
@@ -114,7 +115,16 @@ function hue(i) { return [18, 200, 145, 275, 60, 330, 175, 240, 100, 300][i % 10
 function color(id) { const b = S.ix.branch[id]; return b == null ? null : `light-dark(oklch(.5 .125 ${hue(b)}),oklch(.71 .115 ${hue(b)}))`; }
 /* for writing on top of a branch colour, and for large areas in that colour */
 const ONC = 'light-dark(#fff,#0e1815)'; function deep(id) { const b = S.ix.branch[id]; return b == null ? null : `light-dark(oklch(.47 .115 ${hue(b)}),oklch(.38 .085 ${hue(b)}))`; }
-function face(id, r, plain) { const p = P(id), c = color(id); return h('span', { cls: 'face', style: { '--c': p.deceased ? null : c, '--r': r ? r + 'px' : null }, 'aria-hidden': 'true' }, p.photo && !plain ? img(p.photo) : initials(p)); }
+/* who has no photo gets a small drawn picture: man or woman, child, grown-up or elder, as far as this reader may know it. Or the first letters, if this person likes those better */
+const grand = id => Core.kidsOf(S.ix, id).some(k => Core.kidsOf(S.ix, k.id).length);
+function looks(p) {
+  const g = p.gender === 'm' || p.gender === 'f' ? p.gender : 'o', to = p.deceased ? p.death && p.death.y : new Date().getFullYear(), age = p.birth && p.birth.y && to ? to - p.birth.y : null;
+  return g === 'o' ? g : age == null ? g + (p.minor ? 1 : grand(p.id) ? 3 : 2) : age < 2 ? 'b' : g + (age < 13 ? 1 : age < 60 ? 2 : 3);
+}
+const letters = () => own('faces') === 'letters';
+/* the class and the inside of a face, for the tree and for everything else */
+function faceOf(p, plain) { const pic = p.photo && !plain, l = letters(); return ['face' + (l || pic && urls.has(p.photo) ? '' : ' av av-' + looks(p)), pic ? img(p.photo) : l ? initials(p) : null]; }
+function face(id, r, plain) { const p = P(id), c = color(id), f = faceOf(p, plain); return h('span', { cls: f[0], style: { '--c': p.deceased ? null : c, '--r': r ? r + 'px' : null }, 'aria-hidden': 'true' }, f[1]); }
 function pill(id) { const n = S.ix.num[id]; return n ? h('span', { cls: 'pill', style: { '--c': color(id), '--cn': ONC } }, n) : null; }
 function life(p) { const b = p.birth ? Core.dateText({ q: p.birth.q === 'about' ? 'about' : 'year', y: p.birth.y }) : '', d = p.death ? Core.dateText({ q: p.death.q === 'about' ? 'about' : 'year', y: p.death.y }) : ''; return p.deceased ? (b || d ? (b || '?') + ' to ' + (d || '?') : '') : b ? 'born ' + b : ''; }
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s, plural = (n, a, b) => n + ' ' + (n === 1 ? a : b);
@@ -210,3 +220,15 @@ async function download(name, blob) {
   }
   const u = URL.createObjectURL(blob), a = h('a', { href: u, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); return true;
 }
+
+/* ---------- fields: also used by the sign-in page, which shows before the other files are here ---------- */
+function field(label, el, hint) { const i = el.id || (el.id = 'f' + uid().slice(0, 6)); return h('div', { cls: 'field' }, h('label', { for: i }, label), el, hint && h('span', { cls: 'note', style: { fontWeight: 400 } }, hint)); }
+function seg(opts, val, on) { const d = h('div', { cls: 'seg', role: 'group' }); d.value = val; opts.forEach(o => d.append(h('button', { type: 'button', 'aria-pressed': String(o[0] === val), onclick: e => { d.value = o[0]; d.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === e.currentTarget))); on && on(o[0]); } }, o[1]))); return d; }
+const pinInput = (id, label) => { const i = h('input', { id, type: 'password', inputmode: 'numeric', maxlength: 6, cls: 'pin', autocomplete: id === 'pin' ? 'current-password' : 'new-password', oninput: () => i.value = i.value.replace(/\D/g, '') }); return field(label, i); };
+let query = ''; /* what was typed in the search of the list */
+/* settled once every file of the app has run. If one of them did not arrive, the page says so and offers to try again */
+let lost = false; addEventListener('error', e => { if (e.target && e.target.tagName === 'SCRIPT') lost = true; }, true);
+const ready = new Promise(r => {
+  const done = () => { if (!lost) return r(); const say = [h('p', {}, 'A part of the app did not arrive. Please check your internet.'), btn('Try again', () => location.reload(), 'main')]; if (typeof gate === 'function') gate(say); else document.getElementById('app').replaceChildren(h('div', { cls: 'scroll' }, h('div', { cls: 'wrap' }, say))); };
+  if (document.readyState === 'complete') done(); else document.addEventListener('DOMContentLoaded', done);
+});

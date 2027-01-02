@@ -193,9 +193,9 @@ const Today = (() => {
   /* the greeting, the thought of the day and the quick ways to add something */
   function top() {
     const p = P(me().personId), q = pick(QUOTES, 11, 0), add = (ic, t, fn) => h('button', { type: 'button', onclick: fn }, h('i', {}, icon(ic)), t);
-    return h('header', { cls: 'hello' }, h('p', { cls: 'when' }, new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })), h('h2', {}, hello() + (p ? ', ' : ''), p ? h('span', { dir: 'auto' }, p.nick || p.name) : null),
+    return h('header', { cls: 'hello' }, h('div', { cls: 'hi' }, h('div', {}, h('p', { cls: 'when' }, new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })), h('h2', {}, hello() + (p ? ', ' : ''), p ? h('span', { dir: 'auto' }, p.nick || p.name) : null)), p ? h('button', { type: 'button', 'aria-label': 'Open my page', onclick: e => openPerson(p.id, e.currentTarget.querySelector('.face')) }, face(p.id, 30)) : null),
       on('quote') && h('figure', {}, h('blockquote', { dir: 'auto' }, q[0]), q[1] && h('figcaption', {}, q[1]), send('“' + q[0] + '”' + (q[1] ? '\n' + q[1] : ''), 'Send this thought on WhatsApp')),
-      p && !S.as && h('div', { cls: 'quick' }, add('camera', 'Photo', () => addPhotos(p.id)), add('video', 'Video or music', () => Video.add(p.id)), add('edit', 'Story', () => editStory(p.id))));
+      p && !S.as && h('div', { cls: 'quick' }, add('camera', 'Photo', () => addPhotos(p.id)), add('video', 'Video', () => Video.add(p.id)), add('mic', 'Voice', () => Video.voice(p.id)), add('edit', 'Story', () => editStory(p.id))));
   }
   function card(j) {
     const im = h('img', { src: `pics/${j[0]}.webp`, alt: '', width: 560, height: 350, decoding: 'async', loading: 'lazy' }), a = h('span', { cls: 'a', dir: 'auto' }, j[2]), more = h('span', { cls: 'tap', 'aria-hidden': 'true' }, 'Tap to see 😄');

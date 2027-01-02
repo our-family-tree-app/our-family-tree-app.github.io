@@ -1,6 +1,6 @@
 /* Starting, signing in, tabs and staying up to date. */
 const app = document.getElementById('app'); let mainEl, stripEl, navEl, asEl, lastCheck = 0;
-const TABS = [['home', 'Home', 'home'], ['tree', 'Tree', 'tree'], ['list', 'List', 'list'], ['time', 'Timeline', 'time'], ['more', 'More', 'more']];
+const TABS = [['home', 'Home', 'home'], ['tree', 'Tree', 'tree'], ['list', 'People', 'people'], ['time', 'Timeline', 'time'], ['more', 'More', 'more']];
 function setData(d) { S.data = d; S.ix = Core.index({ people: d.people, units: d.units, settings: d.settings }); document.title = d.settings.appName; paintColours(d.settings.theme); }
 /* ---------- the notice that helps people install ---------- */
 const Install = (() => {
@@ -57,7 +57,7 @@ async function use(d) {
 }
 async function take(r) { if (r && r.load && !S.as) { round++; await use(r.load); } else await refresh(); }
 async function refresh(all) {
-  if (refreshing) { await refreshing.catch(() => { }); }
+  await ready; if (refreshing) { await refreshing.catch(() => { }); }
   refreshing = (async () => { const n = round, d = await api('load', S.as ? { as: S.as.as } : { since: !all && S.data ? S.data.rev : null }); if (n === round) await use(d); })();
   try { await refreshing; } finally { refreshing = null; }
 }
@@ -110,17 +110,19 @@ async function acceptScreen(code) {
 function shareCode() { const m = /^#s=([^&]*)/.exec(location.hash); if (m) { const c = m[1].replace(/%[0-9a-f]{2}/gi, '').replace(/[^a-z0-9]/g, ''); clean(); try { sessionStorage.setItem('shared', c); } catch (e) { } return c; } try { if (/^#i=/.test(location.hash)) sessionStorage.removeItem('shared'); return sessionStorage.getItem('shared'); } catch (e) { return null; } }
 function clean() { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } }
 (async function boot() {
-  S.tab = firstTab(); if (CFG.demo) await CFG.demoStart(); const link = shareCode(); if (link !== null) return Outside.open(link); const code = CFG.demo || CFG.api ? inviteCode() : null; if (code !== null) return acceptScreen(code);
+  S.tab = firstTab(); if (CFG.demo) await CFG.demoStart(); const link = shareCode(); if (link !== null) { await ready; return Outside.open(link); } const code = CFG.demo || CFG.api ? inviteCode() : null; if (code !== null) return acceptScreen(code);
   if (!CFG.demo && !CFG.api) { gate([h('h1', {}, 'Family Tree'), h('p', {}, 'This private app is being set up. Please come back later.')]); return; }
   S.token = await DB.get('token'); S.keepOrder = await DB.get('keepOrder'); if (!S.token) return start();
-  await Lock.gateway(); if (!S.token) return;
+  await Lock.gateway(); await ready; if (!S.token) return;
   const d = await DB.get('data'); if (d) { try { setData(d); shell(); } catch (e) { console.error(e); S.data = S.ix = null; } } else skeleton();
   try { await refresh(); if (S.data.secure) { api('trust', { dev: phoneKey() }).catch(() => { }); Lock.begin(); } } catch (e) { if (e.code === 'wait') return waitScreen(); if (S.token && !S.data) { gate([h('p', {}, e.message), btn('Try again', () => location.reload(), 'main')]); } } runQueue();
 })();
-addEventListener('hashchange', () => { if (/^#i=/.test(location.hash)) { shareCode(); acceptScreen(inviteCode()); } else if (/^#s=/.test(location.hash)) Outside.open(shareCode()); });
+addEventListener('hashchange', () => { if (/^#i=/.test(location.hash)) { shareCode(); acceptScreen(inviteCode()); } else if (/^#s=/.test(location.hash)) { const c = shareCode(); ready.then(() => Outside.open(c)); } });
 if (!CFG.demo && 'serviceWorker' in navigator) (() => {
   /* looks for a new version when the app is opened again, and starts it while the app is put away and nothing is being typed or sent */
-  const sw = navigator.serviceWorker, reg = sw.register('sw.js').catch(() => { }); let had = !!sw.controller, fresh = false, last = Date.now();
+  const sw = navigator.serviceWorker, reg = new Promise(r => { const go = () => r(sw.register('sw.js').catch(() => { })); if (document.readyState === 'complete') go(); else addEventListener('load', go); }); let had = !!sw.controller, fresh = false, last = Date.now();
   sw.addEventListener('controllerchange', () => { if (had) fresh = true; had = true; });
+  /* the script of the family has a new address */
+  sw.addEventListener('message', e => { if (e.data && e.data.moved && !stack.length && !S.up) location.reload(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (fresh && !stack.length && !S.up) location.reload(); } else if (Date.now() - last > 36e5) { last = Date.now(); reg.then(r => r && r.update()).catch(() => { }); } });
 })();

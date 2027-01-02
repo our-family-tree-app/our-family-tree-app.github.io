@@ -1,6 +1,8 @@
-/* Keeps the app page (never family data) on the phone, so it opens without internet. */
-const V = 'ft-20', FILES = ['./', 'index.html', 'app.css', 'config.js', 'core.js', 'base.js', 'tree.js', 'views.js', 'print.js', 'share.js', 'with.js', 'video.js', 'today.js', 'tour.js', 'pages.js', 'papers.js', 'lock.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'fonts/messiri-latin-700-normal.woff2', 'fonts/mukta-latin-400-normal.woff2', 'fonts/mukta-latin-700-normal.woff2', 'fonts/mukta-devanagari-400-normal.woff2'];
-addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => skipWaiting())));
+/* Keeps the app page (never family data) on the phone, so it opens at once, also without internet.
+   Change V with every new version of the app: that, and only that, brings the new files to everybody's phone, all of them together. */
+const V = 'ft-21', FILES = ['./', 'index.html', 'app.css', 'config.js', 'core.js', 'base.js', 'tree.js', 'views.js', 'print.js', 'share.js', 'with.js', 'video.js', 'today.js', 'tour.js', 'pages.js', 'papers.js', 'lock.js', 'app.js', 'whole.js', 'manifest.webmanifest', 'icon-192.png', 'fonts/messiri-latin-700-normal.woff2', 'fonts/mukta-latin-400-normal.woff2', 'fonts/mukta-latin-700-normal.woff2'];
+/* no-cache: asks "is mine still right?" for each file, so what the page has just fetched is not sent a second time */
+addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'no-cache' })))).then(() => skipWaiting())));
 addEventListener('activate', e => e.waitUntil((async () => {
   let unset = false; /* a copy saved before the app was connected still says "being set up": reload it once */
   for (const k of await caches.keys()) if (k !== V) { const c = await (await caches.open(k)).match('config.js'); if (c && /api: ''/.test(await c.text())) unset = true; await caches.delete(k); }
@@ -12,5 +14,19 @@ async function film(e, key) {
   const a = await new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = x => r(x.data); page.postMessage({ film: key, from, to: m[2] ? +m[2] : null }, [c.port2]); setTimeout(r, 120000); });
   return a && a.d && a.d.byteLength ? new Response(a.d, { status: 206, headers: { 'Content-Type': a.mime, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store', 'Content-Length': String(a.d.byteLength), 'Content-Range': `bytes ${from}-${from + a.d.byteLength - 1}/${a.size}` } }) : new Response('', { status: a && a.gone ? 404 : 503 });
 }
-addEventListener('fetch', e => { const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.endsWith('.apk')) return; const v = /\/film\/([\w-]+)$/.exec(u.pathname); if (v) { e.respondWith(film(e, v[1])); return; } if (u.pathname.endsWith('/config.js')) { e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => { if (r.ok) { const c = r.clone(); caches.open(V).then(x => x.put(e.request, c)); } return r; }).catch(() => caches.match(e.request, { ignoreSearch: true }))); return; }
-  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(hit => { const net = fetch(e.request, { cache: 'no-cache' }).then(r => { if (r.ok) { const c = r.clone(); caches.open(V).then(x => x.put(e.request, c)); } return r; }); if (hit) { e.waitUntil(net.catch(() => { })); return hit; } return net; })); });
+addEventListener('fetch', e => {
+  const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.endsWith('.apk')) return;
+  const v = /\/film\/([\w-]+)$/.exec(u.pathname); if (v) { e.respondWith(film(e, v[1])); return; }
+  e.respondWith((async () => {
+    const all = await caches.open(V), hit = await all.match(e.request, { ignoreSearch: true }), conf = u.pathname.endsWith('/config.js');
+    /* what is on the phone is used at once. Nothing is asked again until V changes */
+    if (hit && !conf) return hit;
+    const was = hit && await hit.clone().text(), net = fetch(e.request, { cache: 'no-cache' }).then(async r => {
+      if (!r.ok) return r; await all.put(e.request, r.clone());
+      /* only the address of the family's script is looked up each time, in the background. If it moved, the page starts again with the new one */
+      if (conf && hit && await r.clone().text() !== was) for (const w of await clients.matchAll({ type: 'window' })) w.postMessage({ moved: true });
+      return r;
+    });
+    if (!hit) return net; e.waitUntil(net.catch(() => { })); return hit;
+  })());
+});
