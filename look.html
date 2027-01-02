@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A made-up family</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0a5a48">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; manifest-src 'self'; worker-src 'self'; media-src 'self' blob:; connect-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<!-- the first picture: it is part of this page, so it shows before anything else has arrived -->
+<style>html{color-scheme:light dark;background:light-dark(#fffdf7,#0e1815)}.splash{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;color:light-dark(#14261f,#edf3ea);font:700 24px/1.2 system-ui,sans-serif;animation:sp .3s .15s both}.splash svg{width:132px}.splash i{width:96px;height:5px;border-radius:3px;background:linear-gradient(90deg,#e5ab3d 40%,light-dark(#e6ecdc,#21362e) 0) 0/200% 100%;animation:sq 1.1s linear infinite}@keyframes sp{from{opacity:0}}@keyframes sq{from{background-position:140% 0}to{background-position:-60% 0}}.splash small{font:400 17px/1.4 system-ui,sans-serif;max-width:280px;text-align:center;animation:sp .4s 12s both}@media(prefers-reduced-motion:reduce){.splash,.splash i{animation:none}}</style>
+</head>
+<body>
+<div id="bar"></div>
+<div id="app"><div class="splash" role="status" aria-label="Opening"><svg viewBox="0 0 120 84" aria-hidden="true"><path d="M46 16h28M60 16v26M14 60V42h92v18M45 60V42M75 60V42" fill="none" stroke="#e5ab3d" stroke-width="4"/><g stroke="#06382c" stroke-width="3"><circle cx="44" cy="16" r="12" fill="#fff"/><circle cx="76" cy="16" r="12" fill="#fff"/><circle cx="14" cy="64" r="12" fill="#e5ab3d"/><circle cx="45" cy="64" r="12" fill="#e47a6b"/><circle cx="75" cy="64" r="12" fill="#7fd0b4"/><circle cx="106" cy="64" r="12" fill="#9db4f0"/></g></svg>A made-up family<i></i><small>This is taking long. Please check your internet, or close the app and open it again.</small></div></div>
+<noscript>This app needs JavaScript.</noscript>
+<!-- the rules of the app run inside this page, with people who do not exist -->
+<script defer src="core.js"></script>
+<script defer src="look/papers-server.js"></script>
+<script defer src="look/server.js"></script>
+<script defer src="look/store.js"></script>
+<script defer src="look/sample.js"></script>
+<script defer src="look/demo.js"></script>
+<script defer src="base.js" fetchpriority="high"></script>
+<script defer src="lock.js" fetchpriority="high"></script>
+<script defer src="app.js" fetchpriority="high"></script>
+<!-- below the scripts on purpose: the browser waits here for the styles, and by now it has asked for those four as well -->
+<link rel="stylesheet" href="app.css">
+<script defer src="pages.js"></script>
+<script defer src="today.js"></script>
+<script defer src="tree.js"></script>
+<script defer src="views.js"></script>
+<script defer src="keep.js"></script>
+<script defer src="ways.js"></script>
+<script defer src="tour.js"></script>
+<script defer src="share.js"></script>
+<script defer src="with.js"></script>
+<!-- up to here the first picture is complete; the rest may come while it is being looked at -->
+<script defer src="papers.js"></script>
+<script defer src="video.js"></script>
+<script defer src="print.js"></script>
+<script defer src="whole.js"></script>
+</body>
+</html>

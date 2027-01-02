@@ -18,20 +18,24 @@
 <div id="bar"></div>
 <div id="app"><div class="splash" role="status" aria-label="Opening"><svg viewBox="0 0 120 84" aria-hidden="true"><path d="M46 16h28M60 16v26M14 60V42h92v18M45 60V42M75 60V42" fill="none" stroke="#e5ab3d" stroke-width="4"/><g stroke="#06382c" stroke-width="3"><circle cx="44" cy="16" r="12" fill="#fff"/><circle cx="76" cy="16" r="12" fill="#fff"/><circle cx="14" cy="64" r="12" fill="#e5ab3d"/><circle cx="45" cy="64" r="12" fill="#e47a6b"/><circle cx="75" cy="64" r="12" fill="#7fd0b4"/><circle cx="106" cy="64" r="12" fill="#9db4f0"/></g></svg>Family Tree<i></i><small>This is taking long. Please check your internet, or close the app and open it again.</small></div></div>
 <noscript>This app needs JavaScript.</noscript>
-<link rel="stylesheet" href="app.css">
 <!-- the order matters: these four are enough to sign in, the others follow while the person types -->
 <script defer src="config.js"></script>
 <script defer src="base.js" fetchpriority="high"></script>
 <script defer src="lock.js" fetchpriority="high"></script>
 <script defer src="app.js" fetchpriority="high"></script>
+<!-- below the scripts on purpose: the browser waits here for the styles, and by now it has asked for those four as well -->
+<link rel="stylesheet" href="app.css">
 <script defer src="core.js"></script>
 <script defer src="pages.js"></script>
 <script defer src="today.js"></script>
 <script defer src="tree.js"></script>
 <script defer src="views.js"></script>
+<script defer src="keep.js"></script>
+<script defer src="ways.js"></script>
 <script defer src="tour.js"></script>
 <script defer src="share.js"></script>
 <script defer src="with.js"></script>
+<!-- up to here the first picture is complete; the rest may come while it is being looked at -->
 <script defer src="papers.js"></script>
 <script defer src="video.js"></script>
 <script defer src="print.js"></script>

@@ -461,7 +461,7 @@ var Core = (function () {
       if (p.deceased) { L.push('1 DEAT Y'); if (p.death) put(2, 'DATE', gd(p.death)); }
       if (p.town) { L.push('1 RESI'); put(2, 'PLAC', p.town); }
       if (p.education) put(1, 'EDUC', p.education); if (p.work) put(1, 'OCCU', p.work);
-      if (p.village) put(1, 'NOTE', 'Native village: ' + p.village); if (ix.num[id]) put(1, 'NOTE', 'Number in the family: ' + ix.num[id]);
+      if (p.village) put(1, 'NOTE', 'Native place: ' + p.village); if (ix.num[id]) put(1, 'NOTE', 'Number in the family: ' + ix.num[id]);
       unitsOf(ix, id).forEach(function (u) { L.push('1 FAMS ' + uid[u.id]); });
       Object.keys(ix.u).forEach(function (k) { ix.u[k].kids.forEach(function (c) { if (c.id === id && !(c.type === 'step' && ix.birth[id])) { L.push('1 FAMC ' + uid[k]); if (c.type === 'adopted') L.push('2 PEDI adopted'); } }); });
     });

@@ -33,16 +33,17 @@ const Tour = (() => {
   function steps() {
     const mine = me().personId, big = S.ix.main && S.ix.main.kids.length, look = () => mine && q(`.view button.n[data-id="${mine}"]`) || q('.view .node.row button.n') || q('.view button.n') || q('.view');
     return [
-      { tab: 'home', at: () => q('.hello'), t: 'Home', s: 'The app opens here. A thought for the day, the next birthdays, small jokes, the newest photos and one useful tip.' },
+      { tab: 'home', at: () => q('.hello'), t: 'Home', s: 'The app opens here: the faces closest to you, the next birthdays, something to remember, and large buttons for everything else.' },
       mine && { tab: 'home', at: () => q('.quick'), t: 'Add something quickly', s: 'A photo, a short video, your voice or an old story. It goes on your page.' },
       { tab: 'tree', at: () => tab('tree'), t: 'The tree', s: 'Everyone in one picture. The numbers show the order: 3 is the third brother or sister, and 3.2 is that person’s second child.' },
       big && { tab: 'tree', at: () => { const n = look(); return n && (n.querySelector('.face') || n); }, t: 'Tap a person', s: 'The tree turns to their side and tells you what everyone is to them. Tap again to open their page.' },
       big && { tab: 'tree', at: () => q('.view [data-chip]'), t: 'Open a branch', s: 'The small number under a name shows how many children there are. Tap it to see them.' },
       big && { tab: 'tree', at: () => q('.view .tools:not(.left)'), t: 'Move around', s: 'Drag to move, pinch to come nearer. These buttons bring everyone back into view.' },
+      big && { tab: 'tree', at: () => q('.waybtn'), t: 'Nine ways to look', s: 'Generations in rows, one person at a time, places, ages, a list and more. Tap here to change, and the app remembers it.' },
       { tab: 'list', at: () => tab('list'), t: 'Find anyone', s: 'Everybody is here as pictures, family by family. Or type a name, a town or a number.' },
       { tab: 'more', at: () => q('main .item'), t: mine ? 'Your own page' : 'More', s: mine ? isRel() ? 'Add your photo and birth date here. On your page, tap Add to add your children and the rest of your own family.' : 'Add your photo, birth date and town here. Everyone will be glad to see your face.' : 'Your settings are here.' },
       { tab: 'more', at: () => line('Who can see what'), t: 'You decide who sees what', s: 'For each thing about you: the whole family, only close family, or nobody else.' },
-      { tab: 'more', at: () => line('Family documents'), t: 'Important papers', s: 'Aadhaar, PAN, policies and certificates. They are locked with your PIN, and you choose who may open each one.' },
+      { tab: 'more', at: () => line('Family documents'), t: 'Important papers', s: 'Aadhaar, PAN, policies and certificates. They open with your PIN or fingerprint, and you choose who else may open each one.' },
       { tab: 'more', at: () => tab('home'), t: 'Going back', s: (device() === 'iPhone' ? 'Swipe from the left edge of the screen to close one page at a time.' : 'The back button closes one page at a time and brings you to Home. From Home it closes the app.') + ' You can take this tour again under More.' }
     ].filter(Boolean);
   }
@@ -65,9 +66,9 @@ const Tour = (() => {
     function finish() { it.done = true; if (S.tab !== firstTab()) setTab(firstTab()); const p = P(me().personId); sheet('That is all', z => (z.gone = then, [h('p', {}, p && !p.photo ? 'Shall we begin with your photo? Your family will know your face at once.' : 'Look around as you like.'), h('div', { cls: 'btns fill' }, btn('Look around', () => pop(z)), p && !p.photo && btn('Add my photo', () => { pop(z); addPhotos(p.id, true); }, 'main', 'camera'))])); }
   }
   /* what this version changed: shown once, only to people who already know the app */
-  const NEWS = '21';
+  const NEWS = '22';
   function news() {
-    if (own('news') === NEWS) return null; const c = h('article', { cls: 'notice' }, h('b', {}, 'The app has a new look'), [['people', 'People shows everyone as pictures, family by family.'], ['mic', 'Voice records an old story or a greeting.'], ['text', 'Letters too small? Open More, then Text size.']].map(x => h('div', { cls: 'seen' }, h('span', { cls: 'pic1' }, icon(x[0])), h('span', { cls: 't' }, x[1]))), btn('OK', () => { own('news', NEWS); leave(c); }, 'main small')); return c;
+    if (own('news') === NEWS) return null; const c = h('article', { cls: 'notice' }, h('b', {}, 'New in the app'), [['tree', 'Nine ways to see the family. Tap the button at the top of the tree.'], ['lock', 'Documents are easier: take a photo of the card, open them with your fingerprint.'], ['phone', 'Phone book, birthdays and an emergency page are on Home.'], ['quiz', 'Small questions instead of long forms. Skip whatever you like.']].map(x => h('div', { cls: 'seen' }, h('span', { cls: 'pic1' }, icon(x[0])), h('span', { cls: 't' }, x[1]))), btn('OK', () => { own('news', NEWS); leave(c); }, 'main small')); return c;
   }
   /* people who already use the app are asked once, on Home, instead of being stopped */
   function card() {

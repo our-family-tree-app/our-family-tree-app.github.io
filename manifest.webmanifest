@@ -1,1 +1,75 @@
-{ "name": "Family Tree", "short_name": "Family Tree", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#861f41", "theme_color": "#861f41", "icons": [ { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" }, { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }, { "src": "icon-mask-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" } ] }
+{
+  "name": "Family Tree",
+  "short_name": "Family Tree",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#861f41",
+  "theme_color": "#861f41",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-mask-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Phone book",
+      "url": "./?go=book",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "In an emergency",
+      "url": "./?go=sos",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Family documents",
+      "url": "./?go=docs",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "The tree",
+      "url": "./?go=tree",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

@@ -17,7 +17,7 @@ const Lock = (() => {
   const still = v => [...document.body.children].forEach(e => { if (e !== cover) e.inert = v; });
   function off() { const c = cover; cover = done = null; left = 0; still(false); if (c) c.remove(); }
   function open() { const d = done; off(); mem(Date.now()); if (d) d(); }
-  const mem = v => { try { if (v === undefined) return +sessionStorage.getItem('open') || 0; sessionStorage.setItem('open', v); } catch (e) { return 0; } };
+  const mem = v => { try { if (v === undefined) return +sessionStorage.getItem(ownKey('open')) || 0; sessionStorage.setItem(ownKey('open'), v); } catch (e) { return 0; } };
   async function check(l, pin) {
     if (!/^\d{6}$/.test(pin)) throw new ApiError({ msg: 'Please type your 6-digit PIN.' });
     if (!l.hash) { await api('checkPin', { pin }); await learn(pin); return; }

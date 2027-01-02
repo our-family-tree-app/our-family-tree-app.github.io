@@ -1,6 +1,6 @@
 /* Keeps the app page (never family data) on the phone, so it opens at once, also without internet.
    Change V with every new version of the app: that, and only that, brings the new files to everybody's phone, all of them together. */
-const V = 'ft-21', FILES = ['./', 'index.html', 'app.css', 'config.js', 'core.js', 'base.js', 'tree.js', 'views.js', 'print.js', 'share.js', 'with.js', 'video.js', 'today.js', 'tour.js', 'pages.js', 'papers.js', 'lock.js', 'app.js', 'whole.js', 'manifest.webmanifest', 'icon-192.png', 'fonts/messiri-latin-700-normal.woff2', 'fonts/mukta-latin-400-normal.woff2', 'fonts/mukta-latin-700-normal.woff2'];
+const V = 'ft-22', FILES = ['./', 'index.html', 'app.css', 'config.js', 'core.js', 'base.js', 'tree.js', 'views.js', 'keep.js', 'ways.js', 'print.js', 'share.js', 'with.js', 'video.js', 'today.js', 'tour.js', 'pages.js', 'papers.js', 'lock.js', 'app.js', 'whole.js', 'manifest.webmanifest', 'icon-192.png', 'fonts/messiri-latin-700-normal.woff2', 'fonts/mukta-latin-400-normal.woff2', 'fonts/mukta-latin-700-normal.woff2'];
 /* no-cache: asks "is mine still right?" for each file, so what the page has just fetched is not sent a second time */
 addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'no-cache' })))).then(() => skipWaiting())));
 addEventListener('activate', e => e.waitUntil((async () => {

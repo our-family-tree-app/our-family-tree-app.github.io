@@ -1,13 +1,11 @@
 /* Other ways to look at the family: a wheel, a card for every home, a show for the big screen and a quiz. */
 const Views = (() => {
-  const KINDS = [['tree', 'Tree', 'tree'], ['wheel', 'Wheel', 'wheel'], ['homes', 'Homes', 'homes']];
-  const bar = () => h('div', { cls: 'views', role: 'group', 'aria-label': 'Ways to show the family' }, KINDS.map(k => h('button', { type: 'button', 'aria-pressed': String(S.view === k[0]), onclick: () => { if (S.view === k[0]) return; S.view = k[0]; buzz(6); setTab('tree'); } }, icon(k[2]), k[1])));
   const first = id => P(id).name, plural = (n, a, b) => n + ' ' + (n === 1 ? a : b);
 
   /* ---------- the wheel: everyone descends from the middle, one colour for each branch ---------- */
   let root = null, sel = null, again = () => { };
   function wheel(main) {
-    const W = svg('svg', { class: 'w', role: 'img', 'aria-label': 'The family as a wheel. Each ring is one generation.' }), foot = h('div', { cls: 'wfoot' }), box = h('div', { cls: 'wheel' }, W, foot, bar()); main.append(box);
+    const W = svg('svg', { class: 'w', role: 'img', 'aria-label': 'The family as a wheel. Each ring is one generation.' }), foot = h('div', { cls: 'wfoot' }), box = h('div', { cls: 'wheel' }, W, foot, Ways.bar()); main.append(box);
     let shown = new Map(), R = 0, raf = 0, size = '';
     const kidsOf = id => id ? Core.kidsOf(S.ix, id).filter(k => k.type !== 'step').map(k => k.id) : (S.ix.main ? S.ix.main.kids.map(k => k.id) : []);
     if (root && !P(root)) root = null; if (sel && !P(sel)) sel = null;
@@ -70,7 +68,7 @@ const Views = (() => {
     const card = u => { const l = lead(u), ps = [u.a, u.b].filter(Boolean).sort((a, b) => (b === l) - (a === l)); return h('article', { cls: 'homecard', id: 'home-' + u.id, style: { '--c': l ? color(l) : 'var(--gold)' } },
       h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } }, l ? h('span', { cls: 'pill', style: { '--c': color(l), '--cn': ONC } }, ix.num[l]) : null, h('h2', { style: { flex: 1, fontSize: '19px' } }, isMain(u) ? 'Where it begins' : ps.map(first).join(' and ')), u.kids.length ? h('span', { cls: 'note' }, plural(u.kids.length, 'child', 'children')) : null), h('div', { cls: 'couple' }, ps.map(id => one(id, 31))),
       u.kids.length ? h('div', { cls: 'kids' }, u.kids.map(k => { const to = homeOf[k.id]; return h('button', { type: 'button', 'data-home': to || null, cls: P(k.id).deceased ? 'late' : '', 'aria-label': shownName(k.id) + (to ? ', go to their home' : ''), onclick: e => { buzz(6); if (to) spot(to); else openPerson(k.id, e.currentTarget.querySelector('.face')); } }, face(k.id, 23), h('span', {}, first(k.id)), to && h('small', { style: { color: 'var(--link)', fontWeight: 700 } }, 'Own home')); })) : null); };
-    const row = ix.main ? ix.main.kids.map(k => k.id) : []; main.append(h('div', { cls: 'wheel', style: { display: 'block', paddingTop: '56px' } }, bar(), h('div', { cls: 'scroll', style: { height: '100%', paddingTop: '6px' } }, h('div', { cls: 'jump' }, row.map(id => h('button', { type: 'button', style: { '--c': color(id) }, onclick: () => spot(homeOf[id] || (Core.home(ix, id) || {}).id) }, ix.num[id] + ' ' + first(id)))), h('div', { cls: 'homes' }, list.map(card)))));
+    const row = ix.main ? ix.main.kids.map(k => k.id) : []; main.append(h('div', { cls: 'wheel', style: { display: 'block', paddingTop: '56px' } }, Ways.bar(), h('div', { cls: 'scroll', style: { height: '100%', paddingTop: '6px' } }, h('div', { cls: 'jump' }, row.map(id => h('button', { type: 'button', style: { '--c': color(id) }, onclick: () => spot(homeOf[id] || (Core.home(ix, id) || {}).id) }, ix.num[id] + ' ' + first(id)))), h('div', { cls: 'homes' }, list.map(card)))));
     again = () => { const s = main.querySelector('.scroll'), y = s ? s.scrollTop : 0; main.replaceChildren(); homes(main); const n = main.querySelector('.scroll'); if (n) n.scrollTop = y; };
   }
 
@@ -147,12 +145,5 @@ const Views = (() => {
       h('div', { cls: 'btns fill' }, meId && !S.as && btn('Say it', () => Video.voice(meId, q), 'main', 'mic'), meId && !S.as && btn('Write it', () => editStory(meId, null, q), '', 'edit'), !CFG.demo && wa('Ask on WhatsApp', '', `This week’s family question: ${q}\nPlease write or record your answer in the Family Tree app, on Home.`)));
   }
 
-  /* ---------- what is still missing ---------- */
-  function gaps() {
-    const F = [['photo', 'photo'], ['birth', 'birth date'], ['town', 'town'], ['work', 'work or school']], l = sorted().filter(p => !p.part && !p.deceased && canEdit(p.id) === 'yes').map(p => ({ id: p.id, miss: F.filter(f => !p[f[0]] && !(f[0] === 'work' && p.education)).map(f => f[1]) })), all = l.length * F.length, no = l.reduce((a, x) => a + x.miss.length, 0);
-    return { list: l.filter(x => x.miss.length), pct: all ? Math.round((all - no) / all * 100) : 100, n: l.length };
-  }
-  function missing() { screen('What is missing', () => { const g = gaps(); let lim = 60; const box = h('div', { cls: 'list' }), draw = () => box.replaceChildren(...g.list.slice(0, lim).map(x => row(x.id, 'No ' + x.miss.join(', '), () => editPerson(x.id), icon('edit'))), g.list.length > lim ? btn('Show more', () => { lim += 100; draw(); }) : ''); draw(); return h('div', { cls: 'wrap' }, h('p', {}, `${g.pct}% of the basic details are filled in for the ${plural(g.n, 'person', 'people')} you look after.`), h('div', { cls: 'meter' }, h('i', { style: { width: g.pct + '%' } })), g.list.length ? box : h('p', {}, 'Nothing is missing. Well done!')); }, { live: true }); }
-  function gapCard() { if (S.as) return null; const g = gaps(); if (g.n < 2 || g.pct > 92) return null; return h('button', { cls: 'item', onclick: missing }, h('span', { cls: 't' }, h('b', {}, `The basics are ${g.pct}% filled in`), h('span', { cls: 'meter', style: { display: 'block', margin: '6px 0' } }, h('i', { style: { width: g.pct + '%' } })), h('small', {}, 'See whose photo, birth date or town is missing')), icon('next')); }
-  return { bar, wheel, homes, forAll, again: () => again(), show, room, face: sface, photoSlide, familyShow, quiz, weekly, gapCard, missing, questions, state: () => ({ root, sel }), reset: () => { root = sel = null; } };
+  return { wheel, homes, forAll, again: () => again(), redraw: fn => { again = fn; }, show, room, face: sface, photoSlide, familyShow, quiz, weekly, questions, state: () => ({ root, sel }), reset: () => { root = sel = null; } };
 })();

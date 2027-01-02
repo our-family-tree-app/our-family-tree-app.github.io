@@ -137,3 +137,5 @@ function sharedCard() {
   const all = sharedWithMe(), l = few() ? all : all.filter(g => g.at > Date.now() - 21 * 864e5); if (!l.length) return null; const ph = picsOf(l), rest = restOf(l);
   return h('section', { cls: 'sec' }, h('header', {}, h('h2', {}, 'Shared with you'), ph.length > 6 || rest.length > 3 || all.length > l.length ? btn('See all', sharedScreen, 'small') : null), ph.length ? photoGrid(ph.slice(0, 6)) : null, rest.length ? h('div', { cls: 'list' }, rest.slice(0, 3).map(gotRow)) : null);
 }
+/* everything for the first picture is here now */
+readyNow();
